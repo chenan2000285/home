@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080c14">
+<title>404 · 这颗星球不存在</title>
+<style>
+  :root{--bg:#080c14;--text:#e9eefa;--muted:#8492a8;--accent:#4fe3c1}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:
+      radial-gradient(700px 400px at 20% 0%,#16324f 0%,transparent 60%),
+      radial-gradient(600px 400px at 90% 10%,#2a1a3d 0%,transparent 55%),
+      var(--bg);
+    color:var(--text);font-family:"Noto Sans SC","PingFang SC",system-ui,sans-serif;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:18px;padding:32px 22px;text-align:center;overflow:hidden
+  }
+  canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+  .box{position:relative;z-index:1}
+  .code{font-size:88px;font-weight:800;letter-spacing:.04em;line-height:1;
+    background:linear-gradient(160deg,#4fe3c1,#6aa8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  h1{font-size:19px;margin:16px 0 8px;font-weight:600}
+  p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.75;max-width:30em}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:26px}
+  a{display:inline-block;padding:11px 20px;border-radius:999px;text-decoration:none;font-size:14px;
+    border:1px solid rgba(79,227,193,.25);color:var(--accent);transition:transform .12s}
+  a:active{transform:scale(.96)}
+  a.primary{background:linear-gradient(160deg,rgba(79,227,193,.18),rgba(106,168,255,.12));color:#dffcf5}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div class="box">
+  <div class="code">404</div>
+  <h1 id="tt">这颗星球还没点亮</h1>
+  <p id="dd">地址可能拼错了，也可能是我还没把它做出来。</p>
+  <div class="btns">
+    <a class="primary" href="/">← 回游戏</a>
+    <a href="/games/">小游戏合集</a>
+    <a href="/celebrate.html">开张仪式 🎉</a>
+  </div>
+</div>
+<script>
+const lines=[
+  ["这颗星球还没点亮","地址可能拼错了，也可能是我还没把它做出来。"],
+  ["你走进了虚空","这里没有星尘，只有风和一点点蓝。"],
+  ["路被折叠了","要不回主星系看看？那里热闹。"],
+  ["404 号行星","它存在，只是不在这条航线上。"]
+];
+const pick=lines[Math.floor(Math.random()*lines.length)];
+document.getElementById("tt").textContent=pick[0];
+document.getElementById("dd").textContent=pick[1];
+
+const c=document.getElementById("sky"),x=c.getContext("2d");
+let W,H,dots=[];
+function fit(){W=c.width=innerWidth*devicePixelRatio;H=c.height=innerHeight*devicePixelRatio;
+  x.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  dots=Array.from({length:70},()=>({
+    x:Math.random()*innerWidth,y:Math.random()*innerHeight,
+    r:Math.random()*1.3+.3,v:Math.random()*.12+.03,
+    a:Math.random()*.6+.2
+  }));}
+fit();addEventListener("resize",fit);
+(function draw(){
+  x.clearRect(0,0,innerWidth,innerHeight);
+  for(const d of dots){
+    d.y-=d.v;if(d.y<-4){d.y=innerHeight+4;d.x=Math.random()*innerWidth}
+    x.globalAlpha=d.a;x.fillStyle="#9fd8ff";
+    x.beginPath();x.arc(d.x,d.y,d.r,0,7);x.fill();
+  }
+  x.globalAlpha=1;requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

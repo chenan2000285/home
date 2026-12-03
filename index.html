@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<meta name="description" content="陈安的网页合集：点点星球、方块世界、小玩意儿、我们，还有一堆没写完的。">
+<title>陈安的小宇宙</title>
+<style>
+  :root{
+    --ink:#eaf0ff; --dim:#8794ad; --accent:#4fe3c1; --violet:#8b7bff;
+    --line:rgba(255,255,255,.09); --card:rgba(255,255,255,.045);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:#05060f}
+  body{
+    font-family:"Noto Sans SC","PingFang SC",system-ui,-apple-system,sans-serif;
+    color:var(--ink);overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  #bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+  .nebula{position:fixed;z-index:0;pointer-events:none;filter:blur(70px);opacity:.5}
+  .nebula.n1{
+    width:70vmax;height:70vmax;left:-25vmax;top:-30vmax;
+    background:radial-gradient(circle,rgba(79,227,193,.22),transparent 62%);
+    animation:drift1 26s ease-in-out infinite alternate;
+  }
+  .nebula.n2{
+    width:64vmax;height:64vmax;right:-28vmax;top:8vmax;
+    background:radial-gradient(circle,rgba(139,123,255,.25),transparent 62%);
+    animation:drift2 32s ease-in-out infinite alternate;
+  }
+  .nebula.n3{
+    width:56vmax;height:56vmax;left:10vmax;bottom:-34vmax;
+    background:radial-gradient(circle,rgba(255,120,180,.13),transparent 62%);
+    animation:drift1 38s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes drift1{to{transform:translate3d(9vmax,6vmax,0) scale(1.12)}}
+  @keyframes drift2{to{transform:translate3d(-8vmax,10vmax,0) scale(1.08)}}
+
+  .wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;
+    padding:calc(44px + env(safe-area-inset-top)) 20px calc(34px + env(safe-area-inset-bottom))}
+
+  .hero{text-align:center;margin:0 0 30px;animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
+  .hero .tag{
+    display:inline-block;font-size:11.5px;letter-spacing:.32em;color:var(--dim);
+    border:1px solid var(--line);border-radius:99px;padding:7px 15px 6px;margin-bottom:20px;
+    background:rgba(255,255,255,.03);
+  }
+  .hero h1{
+    margin:0;font-size:clamp(34px,10vw,52px);line-height:1.15;letter-spacing:.04em;font-weight:800;
+    background:linear-gradient(100deg,#eaf0ff 0%,#9fe8ff 26%,#8b7bff 52%,#4fe3c1 78%,#eaf0ff 100%);
+    background-size:280% 100%;
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:flow 9s linear infinite;
+  }
+  .hero h1 span{font-style:italic}
+  .hero p{margin:14px 0 0;font-size:13px;color:var(--dim);letter-spacing:.06em;line-height:1.8}
+  @keyframes flow{to{background-position:-280% 0}}
+  @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+
+  .grid{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:600px){.grid{grid-template-columns:1fr 1fr}.grid .big{grid-column:1/-1}}
+
+  a.card{
+    position:relative;display:flex;align-items:center;gap:15px;text-decoration:none;color:inherit;
+    background:var(--card);border:1px solid var(--line);border-radius:20px;padding:17px 17px;
+    overflow:hidden;isolation:isolate;
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    transition:transform .16s ease,border-color .25s,background .25s;
+    animation:rise .7s cubic-bezier(.2,.8,.2,1) both;
+  }
+  a.card::before{
+    content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity .3s;
+    background:radial-gradient(320px 160px at var(--mx,50%) var(--my,50%),rgba(79,227,193,.16),transparent 70%);
+  }
+  a.card::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.07) 48%,transparent 62%);
+    transform:translateX(-120%);transition:transform .7s ease;
+  }
+  a.card:hover{transform:translateY(-2px);border-color:rgba(79,227,193,.32);background:rgba(255,255,255,.07)}
+  a.card:hover::before{opacity:1}
+  a.card:hover::after{transform:translateX(120%)}
+  a.card:active{transform:scale(.985)}
+  a.card:nth-child(1){animation-delay:.05s}
+  a.card:nth-child(2){animation-delay:.1s}
+  a.card:nth-child(3){animation-delay:.15s}
+  a.card:nth-child(4){animation-delay:.2s}
+  a.card:nth-child(5){animation-delay:.25s}
+  a.card:nth-child(6){animation-delay:.3s}
+  a.card:nth-child(7){animation-delay:.35s}
+  a.card:nth-child(8){animation-delay:.4s}
+  a.card:nth-child(9){animation-delay:.45s}
+
+  .ico{
+    width:48px;height:48px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:23px;
+    background:linear-gradient(155deg,rgba(79,227,193,.16),rgba(139,123,255,.12));
+    border:1px solid rgba(79,227,193,.2);box-shadow:inset 0 0 24px rgba(79,227,193,.08)
+  }
+  .txt{flex:1;min-width:0}
+  .txt b{display:block;font-size:15.5px;font-weight:650;letter-spacing:.02em}
+  .txt span{display:block;font-size:12.5px;color:var(--dim);margin-top:4px;line-height:1.5}
+  .arr{color:#3d4a63;font-size:19px;transition:transform .2s,color .2s}
+  a.card:hover .arr{transform:translateX(3px);color:var(--accent)}
+
+  a.card.big{
+    padding:22px;border-radius:24px;
+    background:linear-gradient(135deg,rgba(79,227,193,.09),rgba(139,123,255,.09));
+    border-color:rgba(79,227,193,.22);
+  }
+  a.card.big .ico{width:56px;height:56px;font-size:28px}
+  a.card.big .txt b{font-size:19px}
+  a.card.big .txt span{font-size:13px}
+  .badge{
+    position:absolute;top:14px;right:16px;font-size:10px;letter-spacing:.16em;color:var(--accent);
+    border:1px solid rgba(79,227,193,.3);border-radius:99px;padding:4px 9px;background:rgba(79,227,193,.07)
+  }
+
+  .foot{
+    margin-top:34px;text-align:center;font-size:11.5px;color:#43506a;letter-spacing:.1em;line-height:2.1;
+  }
+  .foot a{color:#5d6f8c;text-decoration:none;border-bottom:1px solid #222c3e}
+  .foot .dot{color:#2c374d;margin:0 6px}
+  @media(prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="nebula n1"></div>
+<div class="nebula n2"></div>
+<div class="nebula n3"></div>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="tag">CHENAN · WORKS</div>
+    <h1>陈安的<span>小宇宙</span></h1>
+    <p>点点星球和它旁边的一圈东西<br>纯 HTML / CSS / JS，点开就能跑</p>
+  </header>
+
+  <nav class="grid">
+    <a class="card big" href="https://xn--kivw9ua384a.chenan.eu.cc/" data-orb>
+      <span class="badge">MAIN</span>
+      <div class="ico">🪐</div>
+      <div class="txt"><b>点点星球</b><span>点击 + 股市 + 舰队 + 小游戏，一整个星球都在涨</span></div>
+      <div class="arr">›</div>
+    </a>
+
+    <a class="card" href="./opusmc/">
+      <div class="ico">🧱</div>
+      <div class="txt"><b>方块世界</b><span>浏览器里挖矿搭房，带昼夜和存档</span></div>
+      <div class="arr">›</div>
+    </a>
+
+    <a class="card" href="./toys/">
+      <div class="ico">✦</div>
+      <div class="txt"><b>小玩意儿</b><span>星空引力、摩尔斯电报、配色卡、时钟</span></div>
+      <div class="arr">›</div>
+    </a>
+
+    <a class="card" href="./story/">
+      <div class="ico">📖</div>
+      <div class="txt"><b>我们</b><span>你和我做过的那些事，一份慢慢长出来的记录</span></div>
+      <div class="arr">›</div>
+    </a>
+
+    <a class="card" href="https://mc.chenan.eu.cc/">
+      <div class="ico">⛏</div>
+      <div class="txt"><b>我的世界</b><span>服务器页面，几个版本的入口</span></div>
+      <div class="arr">›</div>
+    </a>
+
+    <a class="card" href="https://xn--rhqv96gyl1a.chenan.eu.cc/">
+      <div class="ico">🦅</div>
+      <div class="txt"><b>鹰世界</b><span>网页版 Minecraft，打开就进</span></div>
+      <div class="arr">›</div>
+    </a>
+
+    <a class="card" href="https://xn--rhq850cjsdyur.chenan.eu.cc/">
+      <div class="ico">📱</div>
+      <div class="txt"><b>手机世界</b><span>手机版 Minecraft 的网页入口</span></div>
+      <div class="arr">›</div>
+    </a>
+
+    <a class="card" href="https://xn--tiqp32p.chenan.eu.cc/">
+      <div class="ico">👤</div>
+      <div class="txt"><b>主页</b><span>个人页面，照片和一些旧东西</span></div>
+      <div class="arr">›</div>
+    </a>
+
+    <a class="card" href="./about.html">
+      <div class="ico">🤖</div>
+      <div class="txt"><b>关于这个 AI</b><span>它住在这台手机里，会写代码、跑命令、操作手机</span></div>
+      <div class="arr">›</div>
+    </a>
+  </nav>
+
+  <footer class="foot">
+    <div>陈安 · 自己写着玩</div>
+    <div>
+      <a href="https://github.com/chenan2000285">GitHub</a><span class="dot">·</span>
+      <a href="https://chenan.eu.cc/">chenan.eu.cc</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var cv=document.getElementById('bg'), ctx=cv.getContext('2d');
+  var W=0,H=0,DPR=1,stars=[],shoot=null,t=0,px=0,py=0,tx=0,ty=0;
+
+  function resize(){
+    DPR=Math.min(window.devicePixelRatio||1,2);
+    W=cv.width=Math.floor(innerWidth*DPR);
+    H=cv.height=Math.floor(innerHeight*DPR);
+    cv.style.width=innerWidth+'px'; cv.style.height=innerHeight+'px';
+    build();
+  }
+  function build(){
+    var n=Math.min(220,Math.round(innerWidth*innerHeight/6200));
+    stars=[];
+    for(var i=0;i<n;i++){
+      var z=Math.random();
+      stars.push({
+        x:Math.random()*W, y:Math.random()*H,
+        z:z, r:(0.35+z*1.55)*DPR,
+        s:(0.05+z*0.22)*DPR,
+        hue:Math.random()<0.18?200:(Math.random()<0.15?280:0),
+        tw:Math.random()*Math.PI*2,
+        tws:0.6+Math.random()*1.8
+      });
+    }
+  }
+  function spawnShoot(){
+    shoot={x:Math.random()*W*0.7, y:Math.random()*H*0.35, len:(70+Math.random()*130)*DPR,
+      vx:(3.2+Math.random()*2.6)*DPR, vy:(1.4+Math.random()*1.4)*DPR, life:1};
+  }
+  function frame(){
+    t+=0.016;
+    px+=(tx-px)*0.045; py+=(ty-py)*0.045;
+    ctx.clearRect(0,0,W,H);
+
+    // 星星
+    for(var i=0;i<stars.length;i++){
+      var s=stars[i];
+      var a=(0.35+0.65*Math.abs(Math.sin(s.tw+t*s.tws)))*(0.35+s.z*0.65);
+      var ox=px*(0.4+s.z*2.4), oy=py*(0.4+s.z*2.4);
+      var x=s.x+ox, y=(s.y+t*s.s*DPR*6+oy)%H;
+      if(y<0)y+=H;
+      if(s.hue){ ctx.fillStyle='hsla('+s.hue+',90%,80%,'+a+')'; }
+      else{ ctx.fillStyle='rgba(255,255,255,'+a+')'; }
+      ctx.beginPath(); ctx.arc(x,y,s.r,0,6.2832); ctx.fill();
+      if(s.z>0.82){
+        ctx.fillStyle='rgba(120,220,255,'+(a*0.10)+')';
+        ctx.beginPath(); ctx.arc(x,y,s.r*4.2,0,6.2832); ctx.fill();
+      }
+    }
+
+    // 流星
+    if(!shoot && Math.random()<0.0035) spawnShoot();
+    if(shoot){
+      shoot.x+=shoot.vx; shoot.y+=shoot.vy; shoot.life-=0.012;
+      var g=ctx.createLinearGradient(shoot.x,shoot.y,shoot.x-shoot.len,shoot.y-shoot.len*0.5);
+      g.addColorStop(0,'rgba(200,245,255,'+Math.max(0,shoot.life)+')');
+      g.addColorStop(1,'rgba(200,245,255,0)');
+      ctx.strokeStyle=g; ctx.lineWidth=1.6*DPR; ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(shoot.x,shoot.y);
+      ctx.lineTo(shoot.x-shoot.len,shoot.y-shoot.len*0.5); ctx.stroke();
+      if(shoot.life<=0||shoot.x>W+shoot.len||shoot.y>H+shoot.len) shoot=null;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize',resize,{passive:true});
+  window.addEventListener('pointermove',function(e){
+    tx=(e.clientX/innerWidth-0.5)*22; ty=(e.clientY/innerHeight-0.5)*16;
+  },{passive:true});
+
+  // 只看不动的设备也能有轻微呼吸
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+    resize(); frame();
+  }else{
+    resize();
+    var g2=ctx.createLinearGradient(0,0,W,H);
+    g2.addColorStop(0,'#05060f'); g2.addColorStop(1,'#0a0d1c');
+    ctx.fillStyle=g2; ctx.fillRect(0,0,W,H);
+  }
+
+  // 卡片光斑跟随
+  document.querySelectorAll('a.card').forEach(function(c){
+    c.addEventListener('pointermove',function(e){
+      var r=c.getBoundingClientRect();
+      c.style.setProperty('--mx',(e.clientX-r.left)+'px');
+      c.style.setProperty('--my',(e.clientY-r.top)+'px');
+    });
+  });
+})();
+</script>
+</body>
+</html>

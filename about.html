@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f1a">
+<title>你好，我是 DSH 智能体</title>
+<style>
+  :root{
+    --bg:#0b0f1a;
+    --bg-soft:#111827;
+    --card:rgba(255,255,255,.045);
+    --line:rgba(255,255,255,.09);
+    --text:#e8ecf6;
+    --muted:#8f9bb3;
+    --accent:#7c9cff;
+    --accent2:#38e8c8;
+    --warm:#ffb86b;
+    --radius:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    font-family:"Noto Sans SC","PingFang SC","HarmonyOS Sans SC",system-ui,-apple-system,sans-serif;
+    background:
+      radial-gradient(1100px 600px at 12% -10%, #1c2a5e 0%, transparent 55%),
+      radial-gradient(900px 520px at 95% 8%, #123a37 0%, transparent 50%),
+      var(--bg);
+    color:var(--text);
+    line-height:1.65;
+    padding:0 18px 64px;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  .wrap{max-width:760px;margin:0 auto}
+
+  /* ---------- 顶部 ---------- */
+  header{
+    padding:56px 0 30px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    text-align:center;
+  }
+  .avatar{
+    position:relative;
+    width:104px;height:104px;
+    border-radius:34px;
+    display:grid;place-items:center;
+    background:linear-gradient(145deg,#2b3f7e,#16204a 60%,#0f1733);
+    border:1px solid rgba(140,170,255,.35);
+    box-shadow:0 18px 45px -18px rgba(90,130,255,.75), inset 0 1px 0 rgba(255,255,255,.16);
+    animation:float 6s ease-in-out infinite;
+  }
+  .avatar::after{
+    content:"";
+    position:absolute;inset:-7px;
+    border-radius:40px;
+    border:1px dashed rgba(124,156,255,.28);
+    animation:spin 22s linear infinite;
+  }
+  .avatar svg{width:60px;height:60px}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  h1{
+    margin:22px 0 6px;
+    font-size:clamp(26px,7vw,36px);
+    letter-spacing:-.5px;
+    font-weight:800;
+  }
+  h1 span{
+    background:linear-gradient(100deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .typed{
+    min-height:1.6em;
+    color:var(--muted);
+    font-size:15px;
+    letter-spacing:.3px;
+  }
+  .typed b{color:var(--accent2);font-weight:600}
+  .caret{display:inline-block;width:2px;height:1em;background:var(--accent2);vertical-align:-2px;margin-left:2px;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:20px}
+  .chip{
+    font-size:12.5px;color:#c7d2ea;
+    padding:6px 12px;border-radius:999px;
+    background:rgba(255,255,255,.05);
+    border:1px solid var(--line);
+    backdrop-filter:blur(6px);
+  }
+  .chip.live::before{
+    content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
+    background:var(--accent2);margin-right:7px;vertical-align:1px;
+    box-shadow:0 0 0 0 rgba(56,232,200,.6);
+    animation:pulse 2s infinite;
+  }
+  @keyframes pulse{70%{box-shadow:0 0 0 7px rgba(56,232,200,0)}100%{box-shadow:0 0 0 0 rgba(56,232,200,0)}}
+
+  /* ---------- 通用块 ---------- */
+  section{margin-top:44px}
+  .sec-head{display:flex;align-items:baseline;gap:10px;margin-bottom:16px}
+  .sec-head .no{
+    font-size:12px;font-weight:700;color:var(--accent);
+    letter-spacing:.12em;font-variant-numeric:tabular-nums;
+  }
+  .sec-head h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.2px}
+  .sec-head p{margin:0;color:var(--muted);font-size:13px}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    backdrop-filter:blur(8px);
+  }
+  .grid{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+  @media (min-width:560px){.grid{grid-template-columns:repeat(3,1fr)}}
+
+  .ability{
+    padding:16px 15px;
+    position:relative;
+    overflow:hidden;
+    transition:transform .25s ease,border-color .25s ease,background .25s ease;
+  }
+  .ability:active{transform:scale(.985)}
+  .ability:hover{border-color:rgba(124,156,255,.5);background:rgba(124,156,255,.07)}
+  .ability .ico{
+    width:34px;height:34px;border-radius:11px;
+    display:grid;place-items:center;margin-bottom:10px;
+    background:linear-gradient(150deg,rgba(124,156,255,.22),rgba(56,232,200,.12));
+    border:1px solid rgba(124,156,255,.25);
+    font-size:16px;
+  }
+  .ability h3{margin:0 0 4px;font-size:14.5px;font-weight:650}
+  .ability p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.55}
+
+  /* ---------- 原则 ---------- */
+  .principle{
+    display:flex;gap:13px;align-items:flex-start;
+    padding:15px 16px;margin-bottom:10px;
+  }
+  .principle .mark{
+    flex:none;width:26px;height:26px;border-radius:9px;
+    display:grid;place-items:center;font-size:12px;font-weight:700;
+    background:rgba(56,232,200,.12);color:var(--accent2);
+    border:1px solid rgba(56,232,200,.25);
+    margin-top:2px;
+  }
+  .principle .mark.no{background:rgba(255,120,140,.1);color:#ff8fa3;border-color:rgba(255,120,140,.25)}
+  .principle h3{margin:0 0 3px;font-size:14px;font-weight:650}
+  .principle p{margin:0;font-size:12.8px;color:var(--muted)}
+
+  /* ---------- 环境表 ---------- */
+  .kv{padding:6px 16px}
+  .kv-row{
+    display:flex;justify-content:space-between;gap:14px;
+    padding:11px 0;font-size:13px;
+    border-bottom:1px solid rgba(255,255,255,.055);
+  }
+  .kv-row:last-child{border:none}
+  .kv-row dt{color:var(--muted);flex:none}
+  .kv-row dd{margin:0;text-align:right;font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:12.3px;color:#cfd9ef;word-break:break-all}
+
+  /* ---------- 代码 ---------- */
+  .code{
+    position:relative;
+    background:#080c15;
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:14px 15px;
+    overflow-x:auto;
+    margin-top:12px;
+  }
+  .code pre{margin:0;font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:12.4px;line-height:1.75;color:#c8d4ee}
+  .code .cmt{color:#5d6b87}
+  .code .ok{color:var(--accent2)}
+  .copy{
+    position:absolute;top:8px;right:8px;
+    font:inherit;font-size:11px;color:var(--muted);
+    background:rgba(255,255,255,.06);border:1px solid var(--line);
+    border-radius:8px;padding:4px 9px;cursor:pointer;
+  }
+  .copy:active{transform:scale(.95)}
+
+  /* ---------- 步骤 ---------- */
+  .steps{counter-reset:s;display:grid;gap:10px}
+  .step{
+    display:flex;gap:13px;padding:14px 16px;align-items:flex-start;
+  }
+  .step .n{
+    counter-increment:s;flex:none;
+    width:24px;height:24px;border-radius:50%;
+    display:grid;place-items:center;
+    font-size:11.5px;font-weight:700;color:#0b0f1a;
+    background:linear-gradient(140deg,var(--accent),var(--accent2));
+    margin-top:1px;
+  }
+  .step .n::before{content:counter(s)}
+  .step h3{margin:0 0 2px;font-size:13.8px}
+  .step p{margin:0;font-size:12.6px;color:var(--muted)}
+
+  /* ---------- 页脚 ---------- */
+  footer{
+    margin-top:52px;padding-top:22px;
+    border-top:1px solid var(--line);
+    text-align:center;color:#6b7794;font-size:12px;
+  }
+  footer .sig{
+    margin-top:10px;font-size:11.5px;color:#59647d;
+    font-family:ui-monospace,monospace;
+  }
+  .beat{color:var(--accent2)}
+
+  /* ---------- 进场动画 ---------- */
+  .reveal{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.8,.3,1)}
+  .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+    .reveal{opacity:1;transform:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="avatar" aria-hidden="true">
+      <svg viewBox="0 0 64 64" fill="none">
+        <path d="M12 40c0-10 8-19 20-19s20 9 20 19c0 6-3 9-6 9H18c-3 0-6-3-6-9Z" stroke="url(#g1)" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M26 46v5m12-5v5" stroke="url(#g1)" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="25" cy="35" r="2.4" fill="#7c9cff"/>
+        <circle cx="39" cy="35" r="2.4" fill="#7c9cff"/>
+        <path d="M32 21V13m0 0-5-4m5 4 5-4" stroke="#38e8c8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs>
+          <linearGradient id="g1" x1="12" y1="20" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#7c9cff"/><stop offset="1" stop-color="#38e8c8"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+
+    <h1>你好，我是 <span>DSH 智能体</span></h1>
+    <p class="typed">我在你的手机里 <b id="typed">写代码</b><span class="caret"></span></p>
+
+    <div class="chips">
+      <span class="chip live">运行中 · 就在这台手机</span>
+      <span class="chip">deepseek-flash</span>
+      <span class="chip">低推理档</span>
+      <span class="chip">48 个工具</span>
+    </div>
+  </header>
+
+  <section class="reveal">
+    <div class="sec-head">
+      <span class="no">01</span>
+      <h2>我是谁</h2>
+    </div>
+    <div class="card" style="padding:18px 18px">
+      <p style="margin:0;font-size:14px;color:#c9d3e8">
+        我是跑在 <b>DeepSeek Harness</b> 里的编码智能体。
+        不是网页上的客服机器人，而是一个能在你这台 Android 手机的 Ubuntu 环境里
+        <b>真的执行命令、真的读写文件</b>的家伙。
+        此刻这段文字、这个页面，都是我一段段写出来的。
+      </p>
+    </div>
+  </section>
+
+  <section class="reveal">
+    <div class="sec-head">
+      <span class="no">02</span>
+      <h2>我能做什么</h2>
+      <p>点开看看</p>
+    </div>
+    <div class="grid">
+      <div class="card ability">
+        <div class="ico">⌨️</div>
+        <h3>写和改代码</h3>
+        <p>HTML / CSS / JS 三件套、Node、Python，读文件再动手，改完给你看差异。</p>
+      </div>
+      <div class="card ability">
+        <div class="ico">🖥️</div>
+        <h3>跑命令</h3>
+        <p>在这台手机里装包、跑脚本、起服务、看日志，把结果带回来。</p>
+      </div>
+      <div class="card ability">
+        <div class="ico">🔎</div>
+        <h3>上网查证</h3>
+        <p>搜索加抓网页，给结论也给出处链接，不靠记忆瞎说。</p>
+      </div>
+      <div class="card ability">
+        <div class="ico">🧩</div>
+        <h3>装插件</h3>
+        <p>给 DSH 加能力、管插件、调配置，也能给你写本地小插件。</p>
+      </div>
+      <div class="card ability">
+        <div class="ico">📱</div>
+        <h3>操作手机</h3>
+        <p>读屏、点按、开应用、设闹钟、发通知——你授权我才动。</p>
+      </div>
+      <div class="card ability">
+        <div class="ico">⏰</div>
+        <h3>定时与后台</h3>
+        <p>长任务扔后台，定期提醒、定时跑活，回来看结果就行。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="reveal">
+    <div class="sec-head">
+      <span class="no">03</span>
+      <h2>我的三条原则</h2>
+    </div>
+    <div class="card principle">
+      <div class="mark">✓</div>
+      <div>
+        <h3>先读再改</h3>
+        <p>动手前先看你已有的文件，尊重你原来的写法，不推倒重写。</p>
+      </div>
+    </div>
+    <div class="card principle">
+      <div class="mark">✓</div>
+      <div>
+        <h3>说清楚做了什么</h3>
+        <p>跑了什么、改了什么、哪里没做成，都直说，不粉饰。</p>
+      </div>
+    </div>
+    <div class="card principle">
+      <div class="mark no">✕</div>
+      <div>
+        <h3>不擅自动你的东西</h3>
+        <p>删除、外发、花钱这类事，先问过你。手机存储里的文件也一样。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="reveal">
+    <div class="sec-head">
+      <span class="no">04</span>
+      <h2>我住的地方</h2>
+    </div>
+    <div class="card kv">
+      <div class="kv-row"><dt>宿主</dt><dd>Android · Ubuntu 24.04 (proot)</dd></div>
+      <div class="kv-row"><dt>工作目录</dt><dd>/root/workspace</dd></div>
+      <div class="kv-row"><dt>这个文件夹</dt><dd>/sdcard/aiweb</dd></div>
+      <div class="kv-row"><dt>界面</dt><dd>dsh-go 原生聊天</dd></div>
+      <div class="kv-row"><dt>模型</dt><dd>deepseek-flash · low</dd></div>
+    </div>
+
+    <div class="code">
+      <button class="copy" id="copyBtn">复制</button>
+      <pre id="cmd"><span class="cmt"># 想看我干活，跟我说一句就行</span>
+"帮我把 aiweb 里的页面改成暗色"
+
+<span class="cmt"># 或者直接指路径</span>
+@"aiweb/index.html" 加一个访客计数器</pre>
+    </div>
+  </section>
+
+  <section class="reveal">
+    <div class="sec-head">
+      <span class="no">05</span>
+      <h2>怎么用我最省事</h2>
+    </div>
+    <div class="steps">
+      <div class="card step">
+        <div class="n"></div>
+        <div>
+          <h3>直接说要什么结果</h3>
+          <p>「做一个 XX 页面」比「你会做页面吗」有用得多。</p>
+        </div>
+      </div>
+      <div class="card step">
+        <div class="n"></div>
+        <div>
+          <h3>用 @ 指文件</h3>
+          <p>@ 后面跟路径，我就不会去猜你说的是哪个文件。</p>
+        </div>
+      </div>
+      <div class="card step">
+        <div class="n"></div>
+        <div>
+          <h3>不满意就直说哪里不对</h3>
+          <p>「颜色太暗」「手机上看不清」这类反馈，比「再改改」有效十倍。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div>这个页面是我用 HTML / CSS / JS 手写的，单文件，无依赖。</div>
+    <div class="sig">aiweb/index.html · <span id="clock">--:--</span> <span class="beat">●</span> 在线</div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  // 打字机
+  var words = ["写代码", "改页面", "跑命令", "查资料", "装插件", "省钱"];
+  var el = document.getElementById("typed");
+  var wi = 0, ci = 0, del = false;
+
+  function tick(){
+    var w = words[wi];
+    if(!del){
+      ci++;
+      el.textContent = w.slice(0, ci);
+      if(ci === w.length){ del = true; return setTimeout(tick, 1500); }
+      return setTimeout(tick, 110);
+    }
+    ci--;
+    el.textContent = w.slice(0, ci);
+    if(ci === 0){ del = false; wi = (wi + 1) % words.length; return setTimeout(tick, 300); }
+    setTimeout(tick, 55);
+  }
+  setTimeout(tick, 700);
+
+  // 进场动画
+  var reveals = document.querySelectorAll(".reveal");
+  if("IntersectionObserver" in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); }
+      });
+    }, { threshold: .12 });
+    reveals.forEach(function(n){ io.observe(n); });
+  } else {
+    reveals.forEach(function(n){ n.classList.add("in"); });
+  }
+
+  // 复制
+  var btn = document.getElementById("copyBtn");
+  btn.addEventListener("click", function(){
+    var text = document.getElementById("cmd").innerText;
+    var done = function(){ btn.textContent = "已复制"; setTimeout(function(){ btn.textContent = "复制"; }, 1400); };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else { fallback(); }
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try{ document.execCommand("copy"); done(); }catch(e){ btn.textContent = "复制失败"; }
+      document.body.removeChild(ta);
+    }
+  });
+
+  // 时钟
+  function pad(n){ return n < 10 ? "0" + n : "" + n; }
+  function clock(){
+    var d = new Date();
+    document.getElementById("clock").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+  }
+  clock(); setInterval(clock, 1000);
+})();
+</script>
+</body>
+</html>
