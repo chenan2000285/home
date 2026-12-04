@@ -48,11 +48,11 @@
 
   /* 地平线网格 */
   .horizon{
-    position:fixed;left:0;right:0;bottom:0;height:46vh;z-index:0;pointer-events:none;
+    position:fixed;left:0;right:0;bottom:0;height:44vh;z-index:1;pointer-events:none;
     perspective:340px;perspective-origin:50% 0%;
-    mask-image:linear-gradient(to top,#000 0%,rgba(0,0,0,.55) 34%,transparent 78%);
-    -webkit-mask-image:linear-gradient(to top,#000 0%,rgba(0,0,0,.55) 34%,transparent 78%);
-    opacity:.5;
+    mask-image:linear-gradient(to top,#000 0%,rgba(0,0,0,.5) 30%,transparent 72%);
+    -webkit-mask-image:linear-gradient(to top,#000 0%,rgba(0,0,0,.5) 30%,transparent 72%);
+    opacity:.45;
   }
   .horizon .grid{
     position:absolute;left:-50%;right:-50%;top:0;height:150%;
@@ -121,9 +121,9 @@
   .hero .sub b{color:var(--ink);font-weight:600}
   .hero .meta{
     margin-top:22px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;
-    font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--dim2)
+    font-family:var(--mono);font-size:9px;letter-spacing:.06em;color:var(--dim2)
   }
-  .hero .meta span{padding:5px 8px;border:1px solid rgba(255,255,255,.07);border-radius:99px;background:rgba(255,255,255,.02)}
+  .hero .meta span{padding:4px 7px;border:1px solid rgba(255,255,255,.07);border-radius:99px;background:rgba(255,255,255,.02)}
 
   .scrollcue{margin:32px auto 0;width:24px;height:38px;border:1px solid rgba(255,255,255,.16);border-radius:14px;position:relative}
   .scrollcue::after{
@@ -280,10 +280,10 @@
 
 <canvas id="sky"></canvas>
 <div class="aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i></div>
-<div class="horizon"><div class="grid"></div></div>
 <div class="fx scan"></div>
 <div class="fx vig"></div>
 <div class="fx noise"></div>
+<div class="horizon"><div class="grid"></div></div>
 
 <div class="wrap">
 
