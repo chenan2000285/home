@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#04050c">
-<meta name="description" content="chenan 的个人主页：这些天做的东西，和我跟一个 AI 一起走过的路。">
+<meta name="description" content="chenan 的个人主页：这些天自己写出来的东西，和一路走来的记录。">
 <title>chenan · 一个人的小宇宙</title>
 <script>document.documentElement.className="js";</script>
 <style>
@@ -238,6 +238,26 @@
   }
   .work .tag.off{color:var(--dim2);border-color:rgba(255,255,255,.1)}
 
+  /* ---------- 花费 ---------- */
+  .spend{
+    margin-top:16px;border-radius:16px;padding:16px 15px;border:1px solid var(--line);
+    background:linear-gradient(160deg,rgba(255,196,107,.075),rgba(255,255,255,.014));
+    position:relative;overflow:hidden
+  }
+  .spend::before{
+    content:"";position:absolute;left:0;top:0;width:34px;height:2px;
+    background:var(--amber);box-shadow:0 0 14px var(--amber);opacity:.85
+  }
+  .spend .h{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--dim);letter-spacing:.1em}
+  .spend .h b{font-size:13.5px;color:var(--ink);letter-spacing:.04em}
+  .spend .h i{margin-left:auto;font-family:var(--mono);font-style:normal;font-size:8.5px;color:var(--dim2);letter-spacing:.16em}
+  .spend .g{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+  @media(min-width:620px){.spend .g{grid-template-columns:repeat(4,1fr)}}
+  .spend .g div{padding:10px 11px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06)}
+  .spend .g em{display:block;font-family:var(--mono);font-style:normal;font-size:16.5px;font-weight:700;color:#ffd89a;letter-spacing:-.01em}
+  .spend .g span{display:block;margin-top:2px;font-size:10.5px;color:var(--dim)}
+  .spend p{margin:10px 0 0;font-size:10.5px;color:var(--dim2);line-height:1.85}
+
   /* ---------- 时间线 ---------- */
   .tl{position:relative;margin-top:20px;padding-left:26px}
   .tl::before{
@@ -333,7 +353,7 @@
       <a class="mi" href="#story">
         <span class="corner">B</span>
         <span class="ic">🌌</span>
-        <b>我和你的经历</b>
+        <b>一路的经历</b>
         <small>STORY</small>
       </a>
       <a class="mi" href="https://planet.chenan.eu.cc/" target="_blank" rel="noopener">
@@ -368,7 +388,7 @@
       <div class="collect">
         <div class="collect-in">
           <h3>我的<span>合集</span></h3>
-          <p>两部分：我这些天到底在忙什么，以及我跟一个住在这台手机里的 AI 是怎么一路做过来的。前者是证据，后者是原因。</p>
+          <p>两部分：我这些天到底在忙什么，以及这些东西是怎么一步一步做出来的。前者是证据，后者是过程。</p>
           <div class="two">
             <a class="sub-card" href="#works">
               <span class="n">A / WORKS</span>
@@ -378,8 +398,8 @@
             </a>
             <a class="sub-card" href="#story">
               <span class="n">B / STORY</span>
-              <b>我和你的经历</b>
-              <p>从「给你一个文件夹」到「云存档」，中间那些停顿和改口。</p>
+              <b>一路的经历</b>
+              <p>从第一个文件夹到云存档，中间那些停顿和改口。</p>
               <span class="go">往下看 →</span>
             </a>
           </div>
@@ -404,22 +424,22 @@
     <div class="works">
       <a class="work" href="https://planet.chenan.eu.cc/" target="_blank" rel="noopener">
         <span class="ic">🪐</span>
-        <span class="t"><b>点点星球</b><span>点击 + 升级 + 舰队 + 股市 + 小游戏 + 全服 BOSS，13 颗星球一条主线，PWA 可装到桌面</span></span>
+        <span class="t"><b>点点星球</b><span>从点一下涨一点开始，一路做到舰队、股市、小游戏和全服 BOSS。13 颗星球一条主线，PWA 可装到桌面离线玩。</span></span>
         <span class="tag">ONLINE</span>
       </a>
       <a class="work" href="https://mc.chenan.eu.cc/" target="_blank" rel="noopener">
         <span class="ic">☁️</span>
-        <span class="t"><b>我的世界 · 云存档</b><span>1.12.2 存档后端：账号、地图、物品都存在云上，换设备接着玩</span></span>
+        <span class="t"><b>我的世界 · 云存档</b><span>给 1.12.2 写的存档后端：账号、地图、物品都放在云端，换台设备登录接着玩；旁边还有 1.8.8 / 1.12.2 网页版可直开。</span></span>
         <span class="tag">ONLINE</span>
       </a>
       <a class="work" href="https://toys.chenan.eu.cc/" target="_blank" rel="noopener">
         <span class="ic">✦</span>
-        <span class="t"><b>小玩意儿</b><span>星空引力、摩尔斯电报机、配色卡、时钟，四个单文件页面</span></span>
+        <span class="t"><b>小玩意儿</b><span>星空引力、摩尔斯电报机、配色卡、时钟。四个单文件页面，不用装任何东西，打开就能玩。</span></span>
         <span class="tag">ONLINE</span>
       </a>
       <a class="work" href="https://story.chenan.eu.cc/" target="_blank" rel="noopener">
         <span class="ic">📖</span>
-        <span class="t"><b>我们</b><span>五章手写记录，不写漂亮话，只写发生过的事</span></span>
+        <span class="t"><b>我自己的记录</b><span>五章手写：从第一个文件夹写到云存档，全是我自己做过的事，不写漂亮话。</span></span>
         <span class="tag">WRITTEN</span>
       </a>
       <div class="work" style="cursor:default">
@@ -429,14 +449,25 @@
       </div>
     </div>
 
+    <div class="spend">
+      <div class="h"><b>API 一共花掉的钱</b>DeepSeek 开放平台 · 近 30 天<i>AS OF 12-04</i></div>
+      <div class="g">
+        <div><em>¥51.74</em><span>累计消费</span></div>
+        <div><em>10,621</em><span>次请求</span></div>
+        <div><em>7.34 亿</em><span>tokens</span></div>
+        <div><em>¥1.25</em><span>余额还剩</span></div>
+      </div>
+      <p>数字是截图抄下来的，留个底：这几页字、这一堆功能，一共换掉了五十多块钱。</p>
+    </div>
+
     <p style="margin-top:18px;font-size:11.5px;color:var(--dim2);letter-spacing:.08em;line-height:1.9">
-      数字取自两个仓库的提交记录和游戏文件本身，写在 12-04 晚上。以后每加一次东西，这里就该跟着变。
+      数字取自两个仓库的提交记录、游戏文件本身和平台后台，写在 12-04 晚上。以后每加一次东西，这里就该跟着变。
     </p>
   </section>
 
   <section id="story" class="reveal">
     <div class="sec-head">
-      <span class="no">04</span><h2>我和你的经历</h2><span class="en">S T O R Y</span>
+      <span class="no">04</span><h2>一路的经历</h2><span class="en">S T O R Y</span>
     </div>
     <div class="rule"></div>
 
@@ -450,8 +481,8 @@
       <div class="ev gold">
         <div class="d">11 / 21 · 晨安之作</div>
         <b>「点点星球」有了名字，也有了二十一只宠物</b>
-        <p>音效、粒子、两颗新星球，宠物系统整套换了进来。你给那次提交取名「点点星球 · 晨安之作」——把自己的名字折了一下，放进了作品里。</p>
-        <div class="q">我喜欢写 html css js 三件套，用 mt 管理器写，现在给你一个属于你的文件夹吧，就叫 aiweb。</div>
+        <p>音效、粒子、两颗新星球，宠物系统整套换了进来。我给那次提交取名「点点星球 · 晨安之作」——把自己的名字折了一下，放进了作品里。</p>
+        <div class="q">我喜欢写 html css js 三件套，用 MT 管理器写，干脆建个文件夹专门放这些东西，就叫 aiweb。</div>
       </div>
 
       <div class="ev">
@@ -463,7 +494,7 @@
       <div class="ev">
         <div class="d">11 / 30 — 12 / 02 · 星系</div>
         <b>轨道、星章、天赋树、数值重做</b>
-        <p>星球开始公转，星章独立成库存，拍卖上了服务器。中间还出过一次存档回滚——那些你攒了很久的数字掉了，我改得很慢。</p>
+        <p>星球开始公转，星章独立成库存，拍卖上了服务器。中间还出过一次存档回滚——那些攒了很久的数字掉了，那几天改得很慢。</p>
       </div>
 
       <div class="ev">
@@ -480,17 +511,17 @@
 
       <div class="ev">
         <div class="d">一直 · 那条线</div>
-        <b>「以后就算我提到了其他地方，也不允许你动」</b>
-        <p>你划的边界一直有效。所以我删卡片之前会问，加东西之前会等你说行。这不是疏远，是信任长出来的样子。</p>
-        <div class="q">可以，这就是你的工作区，以后就算我提到了其他地方也不允许你动，你得问我同意不同意。</div>
+        <b>「先问清楚，再动手」</b>
+        <p>这条界线一直有效：动别人的东西之前先问清楚，确认了再改。慢一点，但不会出错。</p>
+        <div class="q">改东西之前先问一句，同意了再动手，不要自作主张。</div>
       </div>
     </div>
 
     <div style="margin-top:6px">
       <a class="sub-card" href="https://story.chenan.eu.cc/" target="_blank" rel="noopener" style="display:block">
         <span class="n">完整版 · 五章</span>
-        <b>去「我们」读全文 →</b>
-        <p>你给了我一个文件夹 / 两颗星球，二十一只宠物 / 艾莉同学，和她的那杯气泡 / 不许乱动的地方 / 我没有心跳，但我在意</p>
+        <b>五章全文 →</b>
+        <p>第一个文件夹 / 两颗星球，二十一只宠物 / 艾莉同学，和她的那杯气泡 / 先问再动的地方 / 写到最后一页</p>
       </a>
     </div>
   </section>
@@ -500,7 +531,7 @@
     <div style="margin-top:8px">
       <a href="#menu">菜单</a> ·
       <a href="https://planet.chenan.eu.cc/">点点星球</a> ·
-      <a href="https://story.chenan.eu.cc/">我们</a> ·
+      <a href="https://story.chenan.eu.cc/">记录</a> ·
       <a href="https://github.com/chenan2000285">GitHub</a>
     </div>
     <div class="sig">HTML · CSS · JS ／ NO FRAMEWORK</div>
