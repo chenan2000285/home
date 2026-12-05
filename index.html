@@ -163,6 +163,73 @@
   .mi small{font-family:var(--mono);font-size:9px;letter-spacing:.2em;color:var(--dim2);position:relative}
   .mi .corner{position:absolute;right:10px;top:9px;font-family:var(--mono);font-size:9px;color:rgba(255,255,255,.22)}
 
+  /* ---------- 点点星球 · 大特写 ---------- */
+  .spot{
+    position:relative;margin:24px -20px 0;
+    overflow:hidden;
+    border-top:1px solid rgba(255,255,255,.07);
+    border-bottom:1px solid rgba(255,255,255,.07)
+  }
+  .spot figure{margin:0;position:relative}
+  .spot img{
+    display:block;width:100%;height:clamp(440px,74vh,620px);
+    object-fit:cover;object-position:58% 46%;
+    filter:saturate(1.04) contrast(1.02)
+  }
+  .spot .veil{
+    position:absolute;inset:0;z-index:1;pointer-events:none;
+    background:
+      linear-gradient(to top,#04050c 0%,rgba(4,5,12,.96) 24%,rgba(4,5,12,.80) 42%,rgba(4,5,12,.38) 64%,rgba(4,5,12,.10) 100%),
+      linear-gradient(90deg,#04050c 0%,#04050c 16%,rgba(4,5,12,.82) 26%,rgba(4,5,12,.38) 40%,rgba(4,5,12,0) 58%)
+  }
+  .spot .body{
+    position:absolute;left:0;right:0;bottom:0;z-index:2;
+    max-width:820px;margin:0 auto;padding:0 20px 26px
+  }
+  .spot .k{
+    display:flex;align-items:center;gap:9px;margin-bottom:11px;
+    font-family:var(--mono);font-size:8.8px;letter-spacing:.26em;color:var(--dim2)
+  }
+  .spot .k b{
+    font-weight:600;font-size:9.5px;letter-spacing:.14em;padding:3px 9px;border-radius:99px;
+    border:1px solid rgba(255,196,107,.42);background:rgba(255,196,107,.1);color:#ffd89a
+  }
+  .spot h2{
+    margin:0;font-size:clamp(36px,9vw,54px);line-height:1;font-weight:900;letter-spacing:-.01em;
+    background:linear-gradient(96deg,#fff 0%,#ffd9a8 34%,#ffb06b 62%,#fff 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 8px 34px rgba(255,150,80,.32))
+  }
+  .spot .lead{margin:11px 0 0;font-size:12.2px;color:#dee6f7;line-height:1.8;letter-spacing:.02em;max-width:30em}
+  .spot .tl{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px;max-width:36em}
+  .spot .tl li{display:flex;gap:9px;font-size:11px;color:#a6b3cd;line-height:1.6}
+  .spot .tl em{
+    flex:none;font-style:normal;font-family:var(--mono);font-size:9px;letter-spacing:.08em;
+    color:#ffc46b;min-width:48px;padding-top:2px
+  }
+  .spot .btn{
+    display:inline-flex;align-items:center;gap:8px;margin-top:15px;text-decoration:none;
+    font-size:12.2px;font-weight:700;letter-spacing:.12em;color:#04120e;
+    padding:10px 18px;border-radius:99px;
+    background:linear-gradient(120deg,#8bf7dc,#4fe3c1 52%,#8bd0ff);
+    box-shadow:0 12px 32px -12px rgba(79,227,193,.7);transition:transform .18s
+  }
+  .spot .btn:active{transform:scale(.97)}
+  .spot .btn i{font-style:normal;transition:transform .2s}
+  @media(hover:hover){.spot .btn:hover i{transform:translateX(3px)}}
+  @media(min-width:620px){
+    .spot{width:min(1120px,94vw);margin:26px 0 0;left:50%;transform:translateX(-50%);border-radius:22px;
+      box-shadow:0 40px 90px -46px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.05)}
+    .spot img{height:clamp(440px,68vh,620px);object-position:52% 46%}
+    .spot .veil{
+      background:
+        linear-gradient(90deg,#04050c 0%,#04050c 43%,rgba(4,5,12,.90) 57%,rgba(4,5,12,.44) 72%,rgba(4,5,12,.26) 86%,rgba(4,5,12,.42) 100%),
+        linear-gradient(to top,#04050c 0%,rgba(4,5,12,.52) 16%,transparent 44%)
+    }
+    .spot .body{padding:0 26px 30px}
+    .spot .lead{font-size:13px}
+  }
+
   /* ---------- 置顶合集 ---------- */
   .pin-flag{
     display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:9.5px;
@@ -331,6 +398,28 @@
     </div>
     <div class="scrollcue" aria-hidden="true"></div>
   </header>
+
+  <section class="spot" id="spot" aria-label="点点星球 大特写">
+    <figure>
+      <picture>
+        <source media="(max-width:619px)" srcset="planet-feature-m.jpg">
+        <img src="planet-feature.jpg" alt="点点星球宣传图：一颗橙色的气态巨行星，悬在深空里，光环绕行" loading="eager" decoding="async">
+      </picture>
+      <div class="veil"></div>
+      <figcaption class="body">
+        <div class="k"><b>大特写</b><span>F E A T U R E</span></div>
+        <h2>点点星球</h2>
+        <p class="lead">一个晚上随手建的文件夹，半个月后长成了十三颗星球。</p>
+        <ul class="tl">
+          <li><em>11 / 20</em><span>第一行代码进仓库：点一下，数字涨一点。</span></li>
+          <li><em>11 / 21</em><span>它有了名字——「点点星球 · 晨安之作」。</span></li>
+          <li><em>12 / 02</em><span>出过一次存档回滚，攒很久的数字掉了。</span></li>
+          <li><em>12 / 04</em><span>变成全服一起点：共点、共讨 BOSS、PWA。</span></li>
+        </ul>
+        <a class="btn" href="https://planet.chenan.eu.cc/" target="_blank" rel="noopener">进星球看看 <i>→</i></a>
+      </figcaption>
+    </figure>
+  </section>
 
   <section id="menu">
     <div class="sec-head">
