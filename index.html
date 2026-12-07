@@ -132,6 +132,36 @@
   }
   @keyframes cue{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(12px);opacity:.25}}
 
+  /* ---------- 头像 ---------- */
+  .ava-wrap{margin:0 auto 20px;width:max-content;display:flex;flex-direction:column;align-items:center;gap:10px}
+  .ava{
+    width:96px;height:96px;border-radius:50%;padding:3px;position:relative;cursor:pointer;
+    background:linear-gradient(140deg,var(--cyan),var(--violet) 48%,var(--pink));
+    box-shadow:0 0 0 1px rgba(255,255,255,.10),0 12px 40px rgba(79,150,255,.30);
+    transition:transform .22s ease,box-shadow .22s ease;
+    -webkit-tap-highlight-color:transparent;outline:none
+  }
+  .ava img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;
+    border:2px solid #070a14;background:#070a14}
+  .ava:hover{box-shadow:0 0 0 1px rgba(255,255,255,.16),0 14px 48px rgba(79,150,255,.44)}
+  .ava:active{transform:scale(.95)}
+  .ava:focus-visible{box-shadow:0 0 0 3px rgba(79,227,193,.55)}
+  .ava.shake{animation:avaShake .62s cubic-bezier(.36,.07,.19,.97) both}
+  @keyframes avaShake{
+    0%,100%{transform:rotate(0) scale(1)}
+    15%{transform:rotate(-7deg) scale(1.03)}
+    32%{transform:rotate(6deg) scale(1.05)}
+    48%{transform:rotate(-5deg) scale(1.03)}
+    64%{transform:rotate(4deg) scale(1.02)}
+    80%{transform:rotate(-2deg) scale(1.01)}
+  }
+  .ava-name{
+    font-size:12px;font-weight:600;color:var(--dim);letter-spacing:.42em;text-indent:.42em;
+    font-family:var(--mono);line-height:1;display:flex;align-items:center;gap:7px
+  }
+  .ava-name::after{content:"";width:4px;height:4px;border-radius:50%;background:var(--cyan);
+    box-shadow:0 0 8px var(--cyan);animation:pulse 2.4s ease-in-out infinite}
+
   /* ---------- 通用标题 ---------- */
   section{margin-top:46px;scroll-margin-top:78px}
   .sec-head{display:flex;align-items:flex-end;gap:12px;margin-bottom:18px}
@@ -383,6 +413,12 @@
   </div>
 
   <header class="hero">
+    <div class="ava-wrap">
+      <div class="ava" id="ava" role="button" tabindex="0" aria-label="爱莉同学的头像，点一下会颤一下">
+        <img src="alisa.jpg" alt="爱莉同学" width="96" height="96" loading="eager" decoding="async">
+      </div>
+      <span class="ava-name">晨安</span>
+    </div>
     <div class="kicker">PERSONAL SITE · 2026</div>
     <h1 class="name">chenan<em>.</em></h1>
     <p class="sub">
@@ -760,6 +796,22 @@
     });
   }, {threshold:0.5});
   document.querySelectorAll(".stat .v").forEach(function(el){ io2.observe(el); });
+
+  /* -------- 头像：点一下颤一下 -------- */
+  (function(){
+    var ava = document.getElementById("ava");
+    if(!ava) return;
+    function wobble(){
+      ava.classList.remove("shake");
+      void ava.offsetWidth;
+      ava.classList.add("shake");
+    }
+    ava.addEventListener("click", wobble);
+    ava.addEventListener("keydown", function(e){
+      if(e.key === "Enter" || e.key === " "){ e.preventDefault(); wobble(); }
+    });
+    ava.addEventListener("animationend", function(){ ava.classList.remove("shake"); });
+  })();
 
   /* -------- 光标光 -------- */
   if(matchMedia("(hover:hover)").matches && !reduced){
