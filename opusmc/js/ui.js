@@ -131,11 +131,20 @@ class UI {
     if (!stack) return;
     const r = this.game.renderer, S = r.iconSize, cols = r.iconCols, c = this.ctx;
     const id = stack.id;
-    c.imageSmoothingEnabled = !!(ITEMS[id] && ITEMS[id].block && !ITEMS[id].flat && BLOCKS[id] && BLOCKS[id].shape !== SH_CROSS);
-    c.imageSmoothingQuality = 'high';
-    c.drawImage(r.iconAtlas, (id % cols) * S, Math.floor(id / cols) * S, S, S, x, y, 16, 16);
-    c.imageSmoothingEnabled = false;
     const def = ITEMS[id];
+    const blk = BLOCKS[id];
+    if (r.iconAtlas) {
+      c.imageSmoothingEnabled = !!(def && def.block && !def.flat && blk && blk.shape !== SH_CROSS);
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(r.iconAtlas, (id % cols) * S, Math.floor(id / cols) * S, S, S, x, y, 16, 16);
+      c.imageSmoothingEnabled = false;
+    } else if (blk && blk.tex) {
+      // 图标图集没生成成功（个别浏览器离屏渲染失败）时，直接在 UI 上画等轴图标
+      r.drawIsoBlockIcon(c, blk, x, y, 16);
+    } else if (def && def.tex != null && r.stripCanvas) {
+      c.imageSmoothingEnabled = false;
+      c.drawImage(r.layerCanvas(def.tex | 0), 0, 0, 16, 16, x, y, 16, 16);
+    }
     if (def && def.durability && stack.dmg > 0) {
       const f = 1 - stack.dmg / def.durability;
       c.fillStyle = '#000'; c.fillRect(x + 2, y + 13, 13, 2);
@@ -190,12 +199,13 @@ class UI {
     el.style.display = 'block';
     el.style.left = (x * s) + 'px'; el.style.top = (y * s) + 'px'; el.style.width = (w * s) + 'px'; el.style.height = (h * s) + 'px';
     el.style.fontSize = Math.max(12, (h - 6) * s) + 'px';
+    el.type = opts.type || 'text';
     el.value = value || ''; el.maxLength = opts.max || 100;
     el.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') onEnter(el.value); if (e.key === 'Escape') { if (opts.onEsc) opts.onEsc(); } };
     el.oninput = () => { if (opts.onInput) opts.onInput(el.value); };
     setTimeout(() => el.focus(), 0);
   }
-  hideInput() { this.input.style.display = 'none'; this.input.onkeydown = null; this.input.blur(); }
+  hideInput() { this.input.style.display = 'none'; this.input.onkeydown = null; this.input.type = 'text'; this.input.blur(); }
 
   // ---- HUD ---------------------------------------------------------------------------
   drawHUD() {
@@ -273,7 +283,7 @@ class UI {
     this.drawToasts();
     if (this.debug) this.drawDebug();
     if (g.sleepFade > 0) { c.fillStyle = `rgba(10,10,20,${g.sleepFade})`; c.fillRect(0, 0, W, H); }
-    if (!this.screen && g.state === 'play' && document.pointerLockElement !== g.canvas && !g.debugPause) {
+    if (!this.screen && g.state === 'play' && document.pointerLockElement !== g.canvas && !g.debugPause && !window.__opusTouch) {
       c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(0, H / 2 - 24, W, 20);
       Font.center(c, '点击屏幕继续游戏', W / 2, H / 2 - 18, '#FFFFFF');
     }
@@ -358,14 +368,24 @@ class UI {
     if (this.screen) this.screen.draw(this);
     if (this.cursor) this.drawItem(this.cursor, this.mouse.x - 8, this.mouse.y - 8);
   }
+  // 暗角渐变（按尺寸缓存）：中心浅、四周深，整体压暗
+  vignetteGradient(c, W, H) {
+    if (!this._vigGrad || this._vigGradW !== W || this._vigGradH !== H) {
+      const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.18, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+      g.addColorStop(0, 'rgba(0,0,0,0.10)');
+      g.addColorStop(0.55, 'rgba(0,0,0,0.20)');
+      g.addColorStop(1, 'rgba(0,0,0,0.50)');
+      this._vigGrad = g; this._vigGradW = W; this._vigGradH = H;
+    }
+    return this._vigGrad;
+  }
   drawOverlays() {
     const g = this.game, p = g.player, c = this.ctx, W = this.w, H = this.h;
-    // vignette
-    c.globalAlpha = 0.35; c.globalCompositeOperation = 'multiply';
-    c.imageSmoothingEnabled = true;
-    c.drawImage(this.img.vignette, 0, 0, W, H);
-    c.imageSmoothingEnabled = false;
-    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+    // 暗角：光影关闭时才在 2D 层画；光影开启时由后处理统一处理，避免叠两层太暗
+    if (g.lightLevel() === 0) {
+      c.fillStyle = this.vignetteGradient(c, W, H);
+      c.fillRect(0, 0, W, H);
+    }
     if (g.headInWater) {
       c.globalAlpha = 0.25; c.imageSmoothingEnabled = true;
       const ox = (p.yaw * 64) % 64, oy = (p.pitch * 64) % 64;
@@ -737,7 +757,7 @@ class ChestScreen extends ContainerScreen {
     Font.draw(c, this.title, this.x + 8, this.y + 6, '#404040', false);
     Font.draw(c, '物品栏', this.x + 8, this.y + 74, '#404040', false);
   }
-  close() { this.game.markBlockEntity(this.be); Sound.door(this.be.pos, false); }
+  close() { this.game.markBlockEntity(this.be); this.game.releaseBE(this.be); Sound.door(this.be.pos, false); }
 }
 
 class FurnaceScreen extends ContainerScreen {
@@ -774,7 +794,7 @@ class FurnaceScreen extends ContainerScreen {
     }
     Font.draw(c, '物品栏', this.x + 8, this.y + 73, '#404040', false);
   }
-  close() { this.game.markBlockEntity(this.be); }
+  close() { this.game.markBlockEntity(this.be); this.game.releaseBE(this.be); }
 }
 
 class CreativeScreen extends ContainerScreen {

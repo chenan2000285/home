@@ -11,10 +11,11 @@ layout(location=4) in vec2 a_light;
 layout(location=5) in uint a_anim;
 uniform mat4 u_vp; uniform mat4 u_model;
 uniform vec3 u_cam; uniform float u_tick; uniform vec3 u_lightOv; // x>=0: override sky/block
-out vec2 v_uv; flat out uint v_layer; flat out uint v_overlay; out vec4 v_col; out vec2 v_light; out float v_dist;
+out vec2 v_uv; flat out uint v_layer; flat out uint v_overlay; out vec4 v_col; out vec2 v_light; out float v_dist; out vec2 v_wpos;
 void main(){
   vec4 wp = u_model * vec4(a_pos,1.0);
   gl_Position = u_vp * wp;
+  v_wpos = wp.xz;
   v_uv = a_uv;
   uint layer = a_tex.x;
   if (a_anim > 0u) layer += uint(floor(u_tick / 2.0)) % a_anim;
@@ -27,16 +28,25 @@ void main(){
 const CHUNK_FS = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray u_tex;
+uniform sampler2DArray u_tex1; uniform float u_split;
 uniform float u_day; uniform vec3 u_fogColor; uniform vec2 u_fog; uniform float u_alphaTest; uniform vec4 u_colorMul;
 uniform float u_gamma; uniform vec3 u_nightTint;
-in vec2 v_uv; flat in uint v_layer; flat in uint v_overlay; in vec4 v_col; in vec2 v_light; in float v_dist;
+uniform sampler2D u_noise; uniform vec2 u_cloudOff; uniform float u_cloud;
+in vec2 v_uv; flat in uint v_layer; flat in uint v_overlay; in vec4 v_col; in vec2 v_light; in float v_dist; in vec2 v_wpos;
 out vec4 o;
 float bright(float x){ float a = x / (4.0 - 3.0 * x); float b = 1.0 - pow(1.0 - x, 3.0); return mix(a, b, u_gamma); }
+// 纹理数组可能被拆成两张（手机 GPU 层数上限 256），按层号选图
+vec4 texel(vec2 uv, uint layer){
+  float l = float(layer);
+  vec4 a = texture(u_tex, vec3(uv, min(l, u_split - 1.0)));
+  vec4 b = texture(u_tex1, vec3(uv, max(l - u_split, 0.0)));
+  return l < u_split ? a : b;
+}
 void main(){
-  vec4 t = texture(u_tex, vec3(v_uv, float(v_layer)));
+  vec4 t = texel(v_uv, v_layer);
   vec3 c;
   if (v_overlay > 0u) {
-    vec4 ov = texture(u_tex, vec3(v_uv, float(v_overlay)));
+    vec4 ov = texel(v_uv, v_overlay);
     c = mix(t.rgb, ov.rgb * v_col.rgb, ov.a);
   } else c = t.rgb * v_col.rgb;
   if (t.a < u_alphaTest) discard;
@@ -47,6 +57,12 @@ void main(){
   vec3 L = max(skyC, blkC);
   L = max(L, vec3(mix(0.03, 0.14, u_gamma)));
   c *= L * v_col.a;
+  // 云影：移动的噪声给地面压出明暗（只影响天光，室内/洞里不受影响）
+  if (u_cloud > 0.001) {
+    float sk = clamp((v_light.x - 4.0) / 11.0, 0.0, 1.0);
+    float n = texture(u_noise, (v_wpos + u_cloudOff) * (1.0 / 96.0)).r;
+    c *= 1.0 - u_cloud * smoothstep(0.48, 0.82, n) * sk;
+  }
   float f = clamp((v_dist - u_fog.x) / (u_fog.y - u_fog.x), 0.0, 1.0);
   c = mix(c, u_fogColor, f);
   o = vec4(c, t.a) * u_colorMul;
@@ -88,6 +104,7 @@ void main(){ v_p = P[gl_VertexID]; gl_Position = vec4(P[gl_VertexID], 0.9999, 1.
 const SKY_FS = `#version 300 es
 precision highp float;
 uniform mat4 u_invVP; uniform vec3 u_sky; uniform vec3 u_fogColor; uniform vec3 u_sunDir; uniform vec4 u_sunset; uniform vec3 u_void;
+uniform vec3 u_sunColor; uniform float u_sunGlow;
 in vec2 v_p; out vec4 o;
 void main(){
   vec4 a = u_invVP * vec4(v_p, 1.0, 1.0);
@@ -99,6 +116,9 @@ void main(){
   vec3 sd = normalize(vec3(u_sunDir.x, 0.0, u_sunDir.z) + vec3(0.0001));
   float g = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), sd), 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.5, abs(h - 0.05)));
   c = mix(c, u_sunset.rgb, clamp(g * u_sunset.a, 0.0, 1.0));
+  // 太阳光晕（低角度时更亮，逆光看更明显）
+  float sg2 = max(dot(d, normalize(u_sunDir)), 0.0);
+  c += u_sunColor * pow(sg2, 42.0) * u_sunGlow * 0.55;
   o = vec4(c, 1.0);
 }`;
 
@@ -123,6 +143,46 @@ precision highp float;
 uniform vec4 u_color; uniform vec3 u_fogColor; uniform vec2 u_fog;
 in vec4 v_col; in float v_dist; out vec4 o;
 void main(){ vec4 c = v_col * u_color; float f = clamp((v_dist - u_fog.x) / (u_fog.y - u_fog.x), 0.0, 1.0); o = vec4(mix(c.rgb, u_fogColor, f), c.a * (1.0 - f * 0.0)); }`;
+
+// ---- 后处理：色调映射 + 光柱 + 暗角 + 水下染色 -------------------------------
+const POST_VS = `#version 300 es
+const vec2 P[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
+out vec2 v_uv;
+void main(){ v_uv = P[gl_VertexID] * 0.5 + 0.5; gl_Position = vec4(P[gl_VertexID], 0.0, 1.0); }`;
+const POST_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_tex;
+uniform vec2 u_sun; uniform float u_sunVis;
+uniform float u_godray, u_exposure, u_sat, u_contrast, u_vignette;
+uniform vec3 u_tint; uniform float u_tintAmt;
+in vec2 v_uv; out vec4 o;
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+void main(){
+  vec3 c = texture(u_tex, v_uv).rgb;
+  // 光柱：朝太阳方向做径向模糊，只叠加比周围亮的部分
+  if (u_godray > 0.001 && u_sunVis > 0.02) {
+    vec2 dir = (u_sun - v_uv) * 0.30;
+    vec3 acc = vec3(0.0); float w = 1.0, ws = 0.0;
+    for (int i = 1; i <= 4; i++) {
+      vec3 smp = texture(u_tex, v_uv + dir * float(i)).rgb;
+      float l = max(max(smp.r, smp.g), smp.b);
+      acc += smp * max(l - 0.52, 0.0) * w;
+      ws += w; w *= 0.74;
+    }
+    c += acc / max(ws, 0.001) * u_godray * u_sunVis;
+  }
+  c *= u_exposure;
+  // 色调映射：ACES 压高光，混合一半保留像素风味
+  vec3 mapped = aces(c);
+  c = mix(c, mapped, 0.55);
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(vec3(l), c, u_sat);
+  c = (c - 0.5) * u_contrast + 0.5;
+  c = mix(c, c * u_tint * 2.2, u_tintAmt);
+  vec2 q = v_uv - 0.5;
+  c *= clamp(1.0 - dot(q, q) * u_vignette, 0.0, 1.0);
+  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
 
 function compile(gl, vs, fs) {
   const mk = (type, src) => {
@@ -150,12 +210,51 @@ class Renderer {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2 不可用');
     this.gl = gl;
+    // 是否在用软件渲染（没有 GPU 加速的手机浏览器常见）
+    this.softGL = false;
+    try {
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const rn = dbg ? (gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+      this.softGL = /swiftshader|software|llvmpipe|basic render|mesa offscreen/i.test(rn);
+    } catch (err) { }
+    // 显存不足时浏览器会回收 WebGL 上下文：提示 + 自动降档，避免一直灰屏
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      if (window.__opusCtxLost) return;
+      window.__opusCtxLost = true;
+      try {
+        const g = window.game;
+        if (g && g.settings) {
+          const s = g.settings;
+          s.renderDist = Math.max(2, Math.min(4, s.renderDist - 2));
+          s.resScale = Math.max(0.5, s.resScale * 0.75);
+          s.clouds = false;
+          s.lighting = 0;
+          g.saveSettings();
+        }
+      } catch (err) { }
+      const d = document.getElementById('err');
+      if (d) {
+        d.style.display = 'block';
+        d.style.fontSize = '15px';
+        d.style.cursor = 'pointer';
+        d.style.pointerEvents = 'auto';
+        d.textContent = this.softGL
+          ? '画面渲染中断了：当前浏览器在用软件渲染（没有 GPU 加速）。\n请在 Chrome 设置里打开「图形加速 / 硬件加速」，或换用系统浏览器。'
+          : '画面渲染中断了（显存不足），已自动降低画质并保存。\n点击这里重新加载。';
+        d.onclick = () => location.reload();
+      }
+    }, false);
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     this.progChunk = compile(gl, CHUNK_VS, CHUNK_FS);
     this.progEnt = compile(gl, ENT_VS, ENT_FS);
     this.progSky = compile(gl, SKY_VS, SKY_FS);
     this.progTex = compile(gl, TEX_VS, TEX_FS);
     this.progCol = compile(gl, COL_VS, COL_FS);
+    this.progPost = compile(gl, POST_VS, POST_FS);
+    this.postOK = true;
+    this.fbo = null; this.postTex = null; this.postDepth = null; this.fboW = 0; this.fboH = 0;
+    this.noiseTex = null;
     this.proj = M4.create(); this.view = M4.create(); this.vp = M4.create();
     this.identity = M4.create();
     this.fov = 70; this.renderDist = 8;
@@ -183,48 +282,61 @@ class Renderer {
     _spriteAlpha = new Uint8Array(n * 256);
     for (let i = 0; i < n * 256; i++) _spriteAlpha[i] = data[i * 4 + 3];
     this.tileData = data;
-    const tex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+    // 手机 GPU（Mali 等）的纹理数组层数上限通常只有 256，图集有 500+ 层时
+    // texStorage3D 会失败甚至丢上下文，表现为所有方块与图标全透明。
+    // 按上限把图集拆成 1~2 张纹理数组，着色器按层号选择。
     const levels = 5;
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, gl.RGBA8, 16, 16, n);
-    let cur = new Uint8Array(data.buffer.slice(0)), size = 16;
+    const maxLayers = Math.max(1, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) || 256);
+    const base = new Uint8Array(data.buffer.slice(0));
     // pre-multiply-free mip generation that keeps color of transparent texels sane
-    for (let i = 0; i < n * 256; i++) if (cur[i * 4 + 3] === 0) { cur[i * 4] = cur[i * 4 + 1] = cur[i * 4 + 2] = 0; }
-    this.fillTransparent(cur, 16, n);
-    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 16, 16, n, gl.RGBA, gl.UNSIGNED_BYTE, cur);
-    for (let l = 1; l < levels; l++) {
-      const ns = size >> 1;
-      const nx = new Uint8Array(ns * ns * n * 4);
-      for (let k = 0; k < n; k++) for (let y = 0; y < ns; y++) for (let x = 0; x < ns; x++) {
-        let r = 0, g = 0, b = 0, a = 0, w = 0;
-        for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
-          const i = ((k * size + y * 2 + dy) * size + x * 2 + dx) * 4;
-          const al = cur[i + 3];
-          a += al;
-          const ww = al + 1;
-          r += cur[i] * ww; g += cur[i + 1] * ww; b += cur[i + 2] * ww; w += ww;
+    for (let i = 0; i < n * 256; i++) if (base[i * 4 + 3] === 0) { base[i * 4] = base[i * 4 + 1] = base[i * 4 + 2] = 0; }
+    this.fillTransparent(base, 16, n);
+    const TILE_BYTES = 16 * 16 * 4;
+    this.texArrays = [];
+    for (let off = 0; off < n; off += maxLayers) {
+      const cnt = Math.min(maxLayers, n - off);
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, gl.RGBA8, 16, 16, cnt);
+      let cur = base.slice(off * TILE_BYTES, (off + cnt) * TILE_BYTES), size = 16;
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 16, 16, cnt, gl.RGBA, gl.UNSIGNED_BYTE, cur);
+      for (let l = 1; l < levels; l++) {
+        const ns = size >> 1;
+        const nx = new Uint8Array(ns * ns * cnt * 4);
+        for (let k = 0; k < cnt; k++) for (let y = 0; y < ns; y++) for (let x = 0; x < ns; x++) {
+          let r = 0, g = 0, b = 0, a = 0, w = 0;
+          for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+            const i = ((k * size + y * 2 + dy) * size + x * 2 + dx) * 4;
+            const al = cur[i + 3];
+            a += al;
+            const ww = al + 1;
+            r += cur[i] * ww; g += cur[i + 1] * ww; b += cur[i + 2] * ww; w += ww;
+          }
+          const o = ((k * ns + y) * ns + x) * 4;
+          nx[o] = r / w; nx[o + 1] = g / w; nx[o + 2] = b / w; nx[o + 3] = a / 4;
         }
-        const o = ((k * ns + y) * ns + x) * 4;
-        nx[o] = r / w; nx[o + 1] = g / w; nx[o + 2] = b / w; nx[o + 3] = a / 4;
+        gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, 0, ns, ns, cnt, gl.RGBA, gl.UNSIGNED_BYTE, nx);
+        cur = nx; size = ns;
       }
-      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, l, 0, 0, 0, ns, ns, n, gl.RGBA, gl.UNSIGNED_BYTE, nx);
-      cur = nx; size = ns;
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAX_LEVEL, levels - 1);
+      this.texArrays.push({ tex, base: off, count: cnt });
     }
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAX_LEVEL, levels - 1);
     // anisotropic filtering is intentionally off: on D3D (ANGLE) it also makes magnification linear and blurs the pixel art
-    this.texArray = tex;
+    this.texArray = this.texArrays[0].tex;
+    this.texSplit = this.texArrays[0].count;
     initAnimTable();
 
     // ---- 2D images
     this.images = {};
     for (const k in ASSETS.images) this.images[k] = await loadImage(ASSETS.images[k]);
-    for (const k of ['pig', 'cow', 'sheep', 'sheep_wool', 'chicken', 'zombie', 'skeleton', 'creeper', 'spider', 'spider_eyes', 'steve', 'sun', 'moon0', 'moon1', 'moon2', 'moon3', 'moon4', 'moon5', 'moon6', 'moon7', 'arrow_entity', 'shadow', 'rain', 'snowfall']) {
-      this.entityTex[k] = this.tex2D(this.images[k], k === 'rain' || k === 'snowfall');
+    for (const k of ['pig', 'cow', 'sheep', 'sheep_wool', 'chicken', 'zombie', 'skeleton', 'creeper', 'spider', 'spider_eyes', 'steve', 'alex', 'sun', 'moon0', 'moon1', 'moon2', 'moon3', 'moon4', 'moon5', 'moon6', 'moon7', 'arrow_entity', 'shadow', 'rain', 'snowfall']) {
+      if (this.images[k]) this.entityTex[k] = this.tex2D(this.images[k], k === 'rain' || k === 'snowfall');
     }
+    for (const k in this.images) if (/^cape_/.test(k) || /^skin_/.test(k)) this.entityTex[k] = this.tex2D(this.images[k]);
     // colormaps
     const cm = (img) => { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d'); x.drawImage(img, 0, 0); return x.getImageData(0, 0, 256, 256).data; };
     this.grassMap = cm(this.images.grass_color); this.foliageMap = cm(this.images.foliage_color);
@@ -454,16 +566,18 @@ class Renderer {
     const M = this.models = {};
     const P = (tw, th, parts) => { for (const p of parts) p.mesh = this.makeModelPart(p.boxes, tw, th); return { parts }; };
     const R = -Math.PI / 2;
-    const humanoid = (aw, lu, lv, llu, llv, mirrorLeft, hat) => [
+    // aw = 手臂/腿的粗细（4=粗手臂 Steve，3=细手臂 Alex）；legX = 腿的枢轴横向偏移
+    const humanoid = (aw, lu, lv, llu, llv, mirrorLeft, hat, legX) => { legX = legX || 2; return [
       { name: 'head', pivot: [0, 24, 0], boxes: [[0, 0, -4, 0, -4, 8, 8, 8], ...(hat ? [[32, 0, -4, 0, -4, 8, 8, 8, 0.5]] : [])] },
       { name: 'body', pivot: [0, 12, 0], boxes: [[16, 16, -4, 0, -2, 8, 12, 4]] },
       { name: 'rarm', pivot: [4 + aw / 2, 22, 0], boxes: [[40, 16, -aw / 2, -10, -aw / 2, aw, 12, aw]] },
       { name: 'larm', pivot: [-4 - aw / 2, 22, 0], boxes: [[lu, lv, -aw / 2, -10, -aw / 2, aw, 12, aw, 0, mirrorLeft]] },
-      { name: 'rleg', pivot: [2, 12, 0], boxes: [[0, 16, -aw / 2, -12, -aw / 2, aw, 12, aw]] },
-      { name: 'lleg', pivot: [-2, 12, 0], boxes: [[llu, llv, -aw / 2, -12, -aw / 2, aw, 12, aw, 0, mirrorLeft]] },
-    ];
+      { name: 'rleg', pivot: [legX, 12, 0], boxes: [[0, 16, -aw / 2, -12, -aw / 2, aw, 12, aw]] },
+      { name: 'lleg', pivot: [-legX, 12, 0], boxes: [[llu, llv, -aw / 2, -12, -aw / 2, aw, 12, aw, 0, mirrorLeft]] },
+    ]; };
     M.zombie = P(64, 64, humanoid(4, 40, 16, 0, 16, true, true));
     M.steve = P(64, 64, humanoid(4, 32, 48, 16, 48, false, true));
+    M.alex = P(64, 64, humanoid(3, 32, 48, 16, 48, false, true, 1.5));
     M.skeleton = P(64, 32, humanoid(2, 40, 16, 0, 16, true, false));
     M.creeper = P(64, 32, [
       { name: 'head', pivot: [0, 18, 0], boxes: [[0, 0, -4, 0, -4, 8, 8, 8]] },
@@ -522,9 +636,144 @@ class Renderer {
       ...spiderLegs,
     ]);
     M.arm = P(64, 64, [{ name: 'arm', pivot: [0, 0, 0], boxes: [[40, 16, -2, -10, -2, 4, 12, 4]] }]);
+    this.capeMesh = this.makeCapeMesh();
   }
 
-  // ---- frame ---------------------------------------------------------------------------
+  // 披风：一块 10x16 像素的双面薄板（挂在背后），纹理由 skins.js 生成
+  makeCapeMesh() {
+    const gl = this.gl, data = [];
+    // z 必须比身体的背面（2/16）再往外一点，否则和身体共面会被深度测试挡掉
+    const W = 10 / 16, H = 16 / 16, z = 3 / 16;
+    const U1 = 10 / 64, V1 = 16 / 32;
+    const quad = (dir, order, ou, ov) => {
+      const c = [[-W / 2, 0, z], [W / 2, 0, z], [W / 2, -H, z], [-W / 2, -H, z]];
+      const uv = [[ou, ov], [U1 + ou, ov], [U1 + ou, V1 + ov], [ou, V1 + ov]];
+      for (const i of order) data.push(c[i][0], c[i][1], c[i][2], uv[i][0], uv[i][1], 0, 0, dir);
+    };
+    // 外面用 (0,0) 起的 10x16，内表面在贴图里整体偏移一格
+    quad(1, [0, 1, 2, 0, 2, 3], 0, 0);
+    quad(-1, [0, 2, 1, 0, 3, 2], 1 / 64, 1 / 32);
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 32, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 32, 20);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quadIdx);
+    gl.bindVertexArray(null);
+    return { vao, n: 12 };
+  }
+
+  // 画披风（模型矩阵以玩家肩部为原点，向下 -H、向背后 +z）
+  drawCape(model, light, env, texName, vp) {
+    const gl = this.gl, E = this.progEnt;
+    gl.useProgram(E.p);
+    gl.uniformMatrix4fv(E.u.u_vp, false, vp || this.vp);
+    gl.uniform3fv(E.u.u_cam, this.camPos);
+    gl.uniform2f(E.u.u_light, light[0], light[1]);
+    gl.uniform1f(E.u.u_day, env.day);
+    gl.uniform4f(E.u.u_overlay, 0, 0, 0, 0);
+    gl.uniform3fv(E.u.u_tint, [1, 1, 1]);
+    gl.uniform3fv(E.u.u_fogColor, env.fogColor); gl.uniform2f(E.u.u_fog, env.fogNear, env.fogFar);
+    gl.uniform1f(E.u.u_gamma, this.gamma); gl.uniform3fv(E.u.u_nightTint, env.nightTint);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.entityTex[texName]);
+    gl.uniform1i(E.u.u_tex, 1);
+    gl.uniformMatrix4fv(E.u.u_model, false, model);
+    gl.bindVertexArray(this.capeMesh.vao);
+    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0);
+    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 24);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  // ---- 后处理（光影） ---------------------------------------------------------------
+  ensureNoise() {
+    if (this.noiseTex) return this.noiseTex;
+    if (!window.LIGHT || LIGHT.state !== 'ready') return null;
+    const data = LIGHT.noiseTex();
+    if (!data) return null;
+    const gl = this.gl, t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    this.noiseTex = t;
+    return t;
+  }
+  buildFBO(w, h) {
+    const gl = this.gl;
+    if (this.fbo) {
+      gl.deleteFramebuffer(this.fbo); gl.deleteTexture(this.postTex);
+      gl.deleteRenderbuffer(this.postDepth);
+    }
+    this.postTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.postTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.postDepth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, this.postDepth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+    this.fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.postTex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.postDepth);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) this.postOK = false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.fboW = w; this.fboH = h;
+  }
+  beginScene() {
+    const gl = this.gl, w = this.canvas.width, h = this.canvas.height;
+    if (!this.fbo || this.fboW !== w || this.fboH !== h) this.buildFBO(w, h);
+    if (!this.postOK) { this.sceneBound = false; return false; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.viewport(0, 0, w, h);
+    this.sceneBound = true;
+    return true;
+  }
+  endScene(env) {
+    if (!this.sceneBound) return;
+    this.sceneBound = false;
+    const gl = this.gl, P = this.progPost, lt = env.light || {};
+    const w = this.canvas.width, h = this.canvas.height;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    gl.useProgram(P.p);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.postTex);
+    gl.uniform1i(P.u.u_tex, 0);
+    // 太阳的屏幕位置（用于光柱方向）
+    let sx = 0.5, sy = 0.5, vis = 0;
+    if (env.sunDir && this.vp) {
+      const d = env.sunDir, vp = this.vp;
+      const px = this.camPos[0] + d[0] * 100, py = this.camPos[1] + d[1] * 100, pz = this.camPos[2] + d[2] * 100;
+      const cw = vp[3] * px + vp[7] * py + vp[11] * pz + vp[15];
+      if (cw > 0.001) {
+        sx = (vp[0] * px + vp[4] * py + vp[8] * pz + vp[12]) / cw * 0.5 + 0.5;
+        sy = (vp[1] * px + vp[5] * py + vp[9] * pz + vp[13]) / cw * 0.5 + 0.5;
+        if (sx > -0.2 && sx < 1.2 && sy > -0.2 && sy < 1.2) vis = Math.max(0, 1 - Math.max(Math.abs(sx - 0.5), Math.abs(sy - 0.5)) * 1.1);
+      }
+    }
+    gl.uniform2f(P.u.u_sun, sx, sy);
+    gl.uniform1f(P.u.u_sunVis, vis);
+    gl.uniform1f(P.u.u_godray, lt.godray || 0);
+    gl.uniform1f(P.u.u_exposure, lt.exposure || 1);
+    gl.uniform1f(P.u.u_sat, lt.saturation || 1);
+    gl.uniform1f(P.u.u_contrast, lt.contrast || 1);
+    gl.uniform1f(P.u.u_vignette, 0.75 + (lt.heat || 0) * 0.45 + ((env.lightLevel | 0) >= 2 ? 0.22 : 0));
+    const tint = env.fxTint || [1, 1, 1], amt = env.fxTintAmt || 0;
+    gl.uniform3fv(P.u.u_tint, tint);
+    gl.uniform1f(P.u.u_tintAmt, amt);
+    gl.bindVertexArray(this.emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
+  }
+  // ---------------------------------------------------------------------------
   setCamera(pos, yaw, pitch, fovDeg, extra) {
     const w = this.canvas.width, h = this.canvas.height;
     M4.perspective(this.proj, fovDeg * Math.PI / 180, w / h, 0.05, Math.max(256, this.renderDist * 16 * 1.6 + 64));
@@ -552,8 +801,30 @@ class Renderer {
     gl.uniform3f(P.u.u_lightOv, 0, 0, 0);
     gl.uniform1f(P.u.u_gamma, this.gamma);
     gl.uniform3fv(P.u.u_nightTint, env.nightTint);
+    // 云影：Rust 生成的噪声图（只在光影开启时绑定）
+    const lt = env.light;
+    if (lt && this.enableFx !== false) {
+      const noise = this.ensureNoise();
+      if (noise) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, noise);
+        gl.uniform1i(P.u.u_noise, 1);
+        gl.uniform2f(P.u.u_cloudOff, lt.cloudOffX, lt.cloudOffZ);
+        gl.uniform1f(P.u.u_cloud, lt.cloudShadow);
+      } else gl.uniform1f(P.u.u_cloud, 0);
+    } else gl.uniform1f(P.u.u_cloud, 0);
     gl.activeTexture(gl.TEXTURE0);
+    // 同一纹理单元同时挂 2D 与 2D_ARRAY 会让部分驱动（ANGLE/SwiftShader）报
+    // "Two textures of different types use the same sampler location" 并导致画面中断
+    gl.bindTexture(gl.TEXTURE_2D, null);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texArray);
+    gl.uniform1i(P.u.u_tex, 0);
+    gl.uniform1f(P.u.u_split, this.texSplit);
+    // 第二张纹理数组挂在 TEXTURE2（TEXTURE1 被云影噪声占用）
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texArrays[1] ? this.texArrays[1].tex : this.texArray);
+    gl.uniform1i(P.u.u_tex1, 2);
+    gl.activeTexture(gl.TEXTURE0);
     return P;
   }
 
@@ -569,6 +840,11 @@ class Renderer {
     gl.uniform3fv(S.u.u_sunDir, env.sunDir);
     gl.uniform4fv(S.u.u_sunset, env.sunset);
     gl.uniform3fv(S.u.u_void, env.voidColor);
+    const lt = env.light;
+    if (lt) {
+      gl.uniform3f(S.u.u_sunColor, lt.sunR, lt.sunG, lt.sunB);
+      gl.uniform1f(S.u.u_sunGlow, lt.sunGlow);
+    } else { gl.uniform3f(S.u.u_sunColor, 1, 1, 1); gl.uniform1f(S.u.u_sunGlow, 0); }
     gl.bindVertexArray(this.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // stars
@@ -772,6 +1048,7 @@ class Renderer {
     const atlas = document.createElement('canvas'); atlas.width = cols * S; atlas.height = rows * S;
     const actx = atlas.getContext('2d');
     actx.imageSmoothingEnabled = false;
+    const rendered3D = [];
     const fb = gl.createFramebuffer(), tex = gl.createTexture(), rb = gl.createRenderbuffer();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -798,23 +1075,48 @@ class Renderer {
         this.drawFlatIcon(actx, layer, cx, cy, S, tint);
         continue;
       }
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      let meta = 0;
-      if (b.facing) meta = 5;
-      if (b.stairs) meta = 1;
-      const isBed = b.bed;
-      const mb = isBed ? Mesher.multi([[id, 0, 0, 0, 0], [id, 4, 0, 0, -1]]) : Mesher.single(id, meta);
-      const model = M4.create();
-      if (isBed) { M4.scale(model, 0.62, 0.62, 0.62); M4.translate(model, -0.5, -0.3, 0); } else M4.translate(model, -0.5, -0.5, -0.5);
-      this.useChunkProg(env);
-      gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      this.drawMesh(mb, model, env, [1, 0]);
-      gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      for (let y = 0; y < S; y++) img.data.set(px.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);
-      actx.putImageData(img, cx, cy);
-      if (mb.gl) { gl.deleteVertexArray(mb.gl.vao); gl.deleteBuffer(mb.gl.buf); }
+      rendered3D.push(id);
+      try {
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        let meta = 0;
+        if (b.facing) meta = 5;
+        if (b.stairs) meta = 1;
+        const isBed = b.bed;
+        const mb = isBed ? Mesher.multi([[id, 0, 0, 0, 0], [id, 4, 0, 0, -1]]) : Mesher.single(id, meta);
+        const model = M4.create();
+        if (isBed) { M4.scale(model, 0.62, 0.62, 0.62); M4.translate(model, -0.5, -0.3, 0); } else M4.translate(model, -0.5, -0.5, -0.5);
+        this.useChunkProg(env);
+        gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        this.drawMesh(mb, model, env, [1, 0]);
+        // 桌面上离屏渲染刚提交就 readPixels 偶尔会拿到空图，先等 GPU 画完
+        gl.finish();
+        gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        for (let y = 0; y < S; y++) img.data.set(px.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);
+        actx.putImageData(img, cx, cy);
+        if (mb.gl) { gl.deleteVertexArray(mb.gl.vao); gl.deleteBuffer(mb.gl.buf); }
+      } catch (err) {
+        console.warn('icon render failed', id, err);
+      }
     }
+    // 校验每个格子是否真的画上了东西：部分设备（桌面 GPU、软件渲染）离屏读像素会得到
+    // 全透明结果，表现为物品栏/背包里的格子“什么都看不到”。空白格子改用 2D 等轴图标补上。
+    try {
+      const all = actx.getImageData(0, 0, atlas.width, atlas.height).data;
+      const empty = [];
+      for (const id of rendered3D) {
+        const cx = (id % cols) * S, cy = Math.floor(id / cols) * S;
+        let solid = 0;
+        for (let yy = 0; yy < S && solid < 24; yy += 4) {
+          for (let xx = 0; xx < S && solid < 24; xx += 4) {
+            if (all[((cy + yy) * atlas.width + cx + xx) * 4 + 3] > 8) solid++;
+          }
+        }
+        if (solid < 24) empty.push(id);
+      }
+      this.iconFallbackIds = empty;
+      for (const id of empty) this.drawIsoBlockIcon(actx, BLOCKS[id], (id % cols) * S, Math.floor(id / cols) * S, S);
+    } catch (err) { console.warn('icon check failed', err); }
     gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(fb); gl.deleteTexture(tex); gl.deleteRenderbuffer(rb);
@@ -832,6 +1134,46 @@ class Renderer {
     }
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(c, 0, 0, 16, 16, x + 4, y + 4, S - 8, S - 8);
+  }
+  layerCanvas(layer) {
+    this._layerImgs = this._layerImgs || new Map();
+    let c = this._layerImgs.get(layer);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = 16; c.height = 16;
+      const cx = c.getContext('2d');
+      cx.imageSmoothingEnabled = false;
+      if (this.stripCanvas) cx.drawImage(this.stripCanvas, 0, layer * 16, 16, 16, 0, 0, 16, 16);
+      this._layerImgs.set(layer, c);
+    }
+    return c;
+  }
+  // 2D 等轴图标：顶面菱形 + 左右侧面。离屏渲染拿不到像素时用它兜底，
+  // 保证物品栏和背包里的格子永远能看到东西。
+  drawIsoBlockIcon(ctx, b, x, y, S) {
+    if (!b || !b.tex || !this.stripCanvas) return;
+    const lay = (i) => this.layerCanvas(((b.tex[i] == null ? b.tex[0] : b.tex[i]) | 0));
+    const top = lay(3), left = lay(4), right = lay(1);
+    const w = S * 0.74, hh = w * 0.5, sh = w * 0.46;
+    const mx = x + S / 2, y0 = y + (S - (hh + sh)) / 2;
+    const L = mx - w / 2, R = mx + w / 2, midY = y0 + hh / 2, bot = y0 + hh;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    // 顶面
+    ctx.beginPath(); ctx.moveTo(mx, y0); ctx.lineTo(R, midY); ctx.lineTo(mx, bot); ctx.lineTo(L, midY); ctx.closePath();
+    ctx.save(); ctx.clip(); ctx.drawImage(top, L, y0, w, hh); ctx.restore();
+    // 左侧面
+    ctx.beginPath(); ctx.moveTo(L, midY); ctx.lineTo(mx, bot); ctx.lineTo(mx, bot + sh); ctx.lineTo(L, midY + sh); ctx.closePath();
+    ctx.save(); ctx.clip();
+    ctx.drawImage(left, L, midY, w / 2, hh / 2 + sh);
+    ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.fillRect(L, midY, w / 2, hh / 2 + sh);
+    ctx.restore();
+    // 右侧面
+    ctx.beginPath(); ctx.moveTo(R, midY); ctx.lineTo(mx, bot); ctx.lineTo(mx, bot + sh); ctx.lineTo(R, midY + sh); ctx.closePath();
+    ctx.save(); ctx.clip();
+    ctx.drawImage(right, mx, midY, w / 2, hh / 2 + sh);
+    ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(mx, midY, w / 2, hh / 2 + sh);
+    ctx.restore();
+    ctx.restore();
   }
 }
 

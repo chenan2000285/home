@@ -126,7 +126,7 @@ defBlock(12, 'iron_ore', '铁矿石', { tex: 'iron_ore', hardness: 3, tool: 'pic
 defBlock(13, 'coal_ore', '煤矿石', { tex: 'coal_ore', hardness: 3, tool: 'pickaxe', needsTool: true, drops: drop('coal'), xp: 1 });
 defBlock(14, 'oak_log', '橡木原木', { tex: { top: 'oak_log_top', side: 'oak_log' }, hardness: 2, tool: 'axe', sound: 'wood', axis: true, texFn: logTex, fuel: 300, flammable: true });
 defBlock(15, 'oak_leaves', '橡树树叶', { tex: 'oak_leaves', render: 'cutout', opaque: false, opacity: 1, hardness: 0.2, tool: 'hoe', sound: 'grass', tint: 'foliage',
-  drops: (m, r) => { const d = []; if (r() < 0.05) d.push(['oak_sapling', 1]); if (r() < 0.02) d.push(['stick', 1 + (r() * 2 | 0)]); if (r() < 0.02) d.push(['apple', 1]); return d; } });
+  drops: (m, r) => { const d = []; if (r() < 0.06) d.push(['oak_sapling', 1]); if (r() < 0.03) d.push(['stick', 1 + (r() * 2 | 0)]); if (r() < 0.03) d.push(['apple', 1]); return d; } });
 defBlock(16, 'glass', '玻璃', { tex: 'glass', render: 'cutout', opaque: false, hardness: 0.3, sound: 'glass', drops: nothing, cullSame: true });
 defBlock(17, 'sandstone', '砂岩', { tex: { top: 'sandstone_top', bottom: 'sandstone_bottom', side: 'sandstone' }, hardness: 0.8, tool: 'pickaxe', needsTool: true });
 defBlock(18, 'diamond_ore', '钻石矿石', { tex: 'diamond_ore', hardness: 3, tool: 'pickaxe', level: 2, needsTool: true, drops: drop('diamond') });
@@ -158,11 +158,11 @@ FLOWERS.forEach(([k, cn], i) => defBlock(FLOWER_IDS[i], k, cn, { shape: SH_CROSS
 defBlock(45, 'dead_bush', '枯死的灌木', { shape: SH_CROSS, tex: 'dead_bush', solid: false, hardness: 0, sound: 'grass', replaceable: true, needsSupport: true, drops: (m, r) => [['stick', r() * 3 | 0]], flatIcon: 'dead_bush' });
 defBlock(46, 'birch_log', '白桦原木', { tex: { top: 'birch_log_top', side: 'birch_log' }, hardness: 2, tool: 'axe', sound: 'wood', axis: true, texFn: logTex, fuel: 300 });
 defBlock(47, 'birch_leaves', '白桦树叶', { tex: 'birch_leaves', render: 'cutout', opaque: false, opacity: 1, hardness: 0.2, tool: 'hoe', sound: 'grass', tint: 'birch',
-  drops: (m, r) => { const d = []; if (r() < 0.05) d.push(['birch_sapling', 1]); if (r() < 0.02) d.push(['stick', 1]); return d; } });
+  drops: (m, r) => { const d = []; if (r() < 0.06) d.push(['birch_sapling', 1]); if (r() < 0.03) d.push(['stick', 1]); if (r() < 0.02) d.push(['apple', 1]); return d; } });
 defBlock(48, 'birch_planks', '白桦木板', { tex: 'birch_planks', hardness: 2, tool: 'axe', sound: 'wood', fuel: 300 });
 defBlock(49, 'spruce_log', '云杉原木', { tex: { top: 'spruce_log_top', side: 'spruce_log' }, hardness: 2, tool: 'axe', sound: 'wood', axis: true, texFn: logTex, fuel: 300 });
 defBlock(50, 'spruce_leaves', '云杉树叶', { tex: 'spruce_leaves', render: 'cutout', opaque: false, opacity: 1, hardness: 0.2, tool: 'hoe', sound: 'grass', tint: 'spruce',
-  drops: (m, r) => { const d = []; if (r() < 0.05) d.push(['spruce_sapling', 1]); if (r() < 0.02) d.push(['stick', 1]); return d; } });
+  drops: (m, r) => { const d = []; if (r() < 0.06) d.push(['spruce_sapling', 1]); if (r() < 0.03) d.push(['stick', 1]); if (r() < 0.02) d.push(['apple', 1]); return d; } });
 defBlock(51, 'spruce_planks', '云杉木板', { tex: 'spruce_planks', hardness: 2, tool: 'axe', sound: 'wood', fuel: 300 });
 defBlock(52, 'chest', '箱子', { shape: SH_BOXES, boxes: () => [[1, 0, 1, 15, 14, 15]], tex: { top: 'chest_top', side: 'chest_side', front: 'chest_front' }, render: 'opaque', facing: true, hardness: 2.5, tool: 'axe', sound: 'wood', onUse: 'chest', fuel: 300 });
 defBlock(53, 'pumpkin', '南瓜', { tex: { top: 'pumpkin_top', side: 'pumpkin_side' }, hardness: 1, tool: 'axe', sound: 'wood' });

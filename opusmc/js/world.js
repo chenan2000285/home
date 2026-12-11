@@ -611,6 +611,7 @@ class World {
     if (ch.meta[i] === meta) return;
     ch.meta[i] = meta; ch.modified = true;
     this.markBlock(ch, x & 15, y, z & 15);
+    if (this.listener && this.listener.onBlockMeta) this.listener.onBlockMeta(x, y, z, meta);
   }
 
   notify(x, y, z, changedOld) {

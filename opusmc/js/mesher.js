@@ -28,6 +28,10 @@ class MeshBuffer {
     this.buf = buf; this.cap = cap;
     this.f = new Float32Array(buf); this.u16 = new Uint16Array(buf); this.u8 = new Uint8Array(buf);
   }
+  ensure(bytes) {
+    const need = Math.ceil(bytes / VSTRIDE);
+    if (need > this.cap) this.alloc(Math.max(need * 2, this.cap * 2));
+  }
   reset() { this.n = 0; }
   // push one vertex
   v(x, y, z, u, v, layer, overlay, r, g, b, shade, sky, blk, anim) {
@@ -95,8 +99,17 @@ const Mesher = {
     this.gather(world, cx, sy, cz);
     const ob = this.opaqueBuf, tb = this.transBuf;
     ob.reset(); tb.reset();
-    const ids = this.ids;
     const ox = cx * 16, oy = sy * 16, oz = cz * 16;
+    if (window.MeshWasm && MeshWasm.ready) {
+      const fast = MeshWasm.run(this.ids, this.metas, this.lights, this.tints, ox, oy, oz);
+      if (fast) {
+        if (fast.opaque) { ob.ensure(fast.opaque.length); ob.u8.set(fast.opaque, 0); ob.n = fast.opaque.length / VSTRIDE; }
+        if (fast.trans) { tb.ensure(fast.trans.length); tb.u8.set(fast.trans, 0); tb.n = fast.trans.length / VSTRIDE; }
+        for (const s of fast.skipped) this.block(s[0], s[1], s[2], s[3], ox, oy, oz);
+        return { opaque: ob.n ? ob.slice() : null, trans: tb.n ? tb.slice() : null, nOpaque: ob.n, nTrans: tb.n };
+      }
+    }
+    const ids = this.ids;
     for (let y = 0; y < 16; y++) for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
       const id = ids[((y + 1) * 18 + (z + 1)) * 18 + (x + 1)];
       if (!id) continue;

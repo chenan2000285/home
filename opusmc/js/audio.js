@@ -1,10 +1,13 @@
 'use strict';
 // ---------------------------------------------------------------------------
-// Procedural sound effects + ambient piano music (WebAudio, no sound files)
+// 原版音效（Minecraft assets 采样，sfx/*.ogg）+ 程序合成兜底
+// 加载失败、或原版没有对应音效（提示音、环境钢琴）时自动回退到合成音
 // ---------------------------------------------------------------------------
 const Sound = {
   ctx: null, master: null, sfx: null, music: null, noiseBuf: null, reverb: null,
   volume: 0.8, musicVolume: 0.45, listener: { x: 0, y: 0, z: 0, yaw: 0 },
+  // 原版音效：manifest.json 的键是事件组名，值是组内每段 [起, 止] 秒
+  orig: { base: 'sfx/', manifest: null, groups: {}, failed: {}, loading: false },
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -22,6 +25,7 @@ const Sound = {
     this.reverb = c.createConvolver(); this.reverb.buffer = ir;
     const rg = c.createGain(); rg.gain.value = 0.5; this.reverb.connect(rg); rg.connect(this.music);
     this.nextMusic = c.currentTime + 20 + Math.random() * 30;
+    this.origInit();
   },
   setVolume(v) { this.volume = v; if (this.sfx) this.sfx.gain.value = v; },
   setMusic(v) { this.musicVolume = v; if (this.music) this.music.gain.value = v; },
@@ -44,6 +48,71 @@ const Sound = {
     } else g.connect(this.sfx);
     g.gain.value = v;
     return g;
+  },
+  // ---- 原版音效采样（Minecraft 原版资源，sprite 形式）------------------------
+  // manifest 先到，再按并发上限抓取各事件组的 ogg，解码后常驻内存。
+  origInit() {
+    if (this.orig.loading || this.orig.manifest || !this.ctx) return;
+    this.orig.loading = true;
+    const S = this;
+    fetch(this.orig.base + 'manifest.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((m) => {
+        S.orig.manifest = m;
+        // 先抓最常听到的，再补齐其余
+        const hot = ['step_stone', 'step_grass', 'step_wood', 'dig_stone', 'dig_grass', 'dig_wood',
+          'explode', 'hurt', 'pop', 'click', 'break', 'glass', 'eat', 'splash', 'fuse', 'fizz', 'levelup'];
+        const names = Object.keys(m);
+        const order = hot.filter((n) => m[n]).concat(names.filter((n) => hot.indexOf(n) < 0));
+        let i = 0, live = 0;
+        const pump = () => {
+          while (live < 3 && i < order.length) {
+            const name = order[i++];
+            live++;
+            S.loadGroup(name).then(done, done);
+          }
+          function done() { live--; pump(); }
+        };
+        pump();
+      })
+      .catch(() => { S.orig.failed.all = 1; });
+  },
+  loadGroup(name) {
+    const o = this.orig;
+    if (o.groups[name]) return Promise.resolve(o.groups[name]);
+    if (o.failed[name]) return Promise.reject(new Error('failed'));
+    if (!o.manifest || !o.manifest[name]) return Promise.reject(new Error('unknown'));
+    const S = this;
+    return fetch(o.base + name + '.ogg')
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((b) => new Promise((res, rej) => S.ctx.decodeAudioData(b, res, rej)))
+      .then((buf) => {
+        const segs = o.manifest[name] && o.manifest[name].length ? o.manifest[name] : [[0, buf.duration]];
+        return (o.groups[name] = { buf, segs });
+      })
+      .catch((e) => { o.failed[name] = 1; throw e; });
+  },
+  // 播一组原版音效；返回 false 表示这组还没就绪（或不存在），调用方回退合成音
+  sample(name, pos, opt) {
+    const o = this.orig, g = o.groups[name];
+    if (!g || !this.ctx) return false;
+    const { vol = 1, rate = 1, jitter = 0.07, delay = 0, maxDur = 0 } = opt || {};
+    const out = this.out(pos, vol);
+    if (!out) return true; // 在听距之外，按已处理算
+    const c = this.ctx, t = c.currentTime + delay;
+    const seg = g.segs[(Math.random() * g.segs.length) | 0] || [0, g.buf.duration];
+    let dur = Math.max(0.02, Math.min(seg[1] - seg[0], g.buf.duration - seg[0]));
+    if (maxDur) dur = Math.min(dur, maxDur);
+    const src = c.createBufferSource();
+    src.buffer = g.buf;
+    src.playbackRate.value = Math.max(0.25, Math.min(3, rate * (1 + (Math.random() * 2 - 1) * jitter)));
+    src.connect(out);
+    src.start(t, seg[0], dur);
+    return true;
+  },
+  MATGROUP: {
+    stone: 'stone', wood: 'wood', grass: 'grass', gravel: 'gravel', sand: 'sand',
+    snow: 'snow', glass: 'stone', wool: 'cloth', metal: 'stone'
   },
   noise(pos, { dur = 0.15, vol = 0.5, type = 'bandpass', freq = 1000, q = 1, freqEnd, attack = 0.005, delay = 0 }) {
     if (!this.ctx) return;
@@ -79,6 +148,14 @@ const Sound = {
   },
   block(kind, mat, pos) {
     if (!this.ctx) return;
+    const grp = this.MATGROUP[mat] || 'stone';
+    if (kind === 'step') { if (this.sample('step_' + grp, pos, { vol: 0.42, jitter: 0.1, maxDur: 0.5 })) return; }
+    else if (kind === 'hit') { if (this.sample('dig_' + grp, pos, { vol: 0.32, rate: 0.55, jitter: 0.07, maxDur: 0.55 })) return; }
+    else if (kind === 'place') { if (this.sample('dig_' + grp, pos, { vol: 0.8, rate: 1, jitter: 0.06, maxDur: 0.6 })) return; }
+    else if (kind === 'break') {
+      if (mat === 'glass' && this.sample('glass', pos, { vol: 0.95, jitter: 0.08 })) return;
+      if (this.sample('dig_' + grp, pos, { vol: 0.95, rate: 1, jitter: 0.06 })) return;
+    }
     const m = this.MAT[mat] || this.MAT.stone;
     if (kind === 'step') this.noise(pos, { ...m, vol: 0.18, dur: m.dur * 0.8 });
     else if (kind === 'hit') this.noise(pos, { ...m, vol: 0.22, dur: m.dur * 0.6 });
@@ -89,26 +166,78 @@ const Sound = {
       if (mat === 'glass') for (let i = 0; i < 4; i++) this.tone(pos, { freq: 2000 + Math.random() * 3000, dur: 0.15, vol: 0.12, delay: i * 0.03, type: 'sine' });
     }
   },
-  pop(pos) { this.tone(pos, { freq: 600 + Math.random() * 300, freqEnd: 1400 + Math.random() * 300, dur: 0.08, vol: 0.25, type: 'sine' }); },
-  click() { this.tone(null, { freq: 800, freqEnd: 500, dur: 0.05, vol: 0.25, type: 'square' }); },
-  hurt(pos) { this.tone(pos, { freq: 330, freqEnd: 180, dur: 0.18, vol: 0.4, type: 'sawtooth' }); this.noise(pos, { freq: 600, dur: 0.12, vol: 0.3, type: 'lowpass' }); },
+  pop(pos) {
+    if (this.sample('pop', pos, { vol: 0.65, jitter: 0.05 })) return;
+    this.tone(pos, { freq: 600 + Math.random() * 300, freqEnd: 1400 + Math.random() * 300, dur: 0.08, vol: 0.25, type: 'sine' });
+  },
+  click() {
+    if (this.sample('click', null, { vol: 0.5, jitter: 0.02 })) return;
+    this.tone(null, { freq: 800, freqEnd: 500, dur: 0.05, vol: 0.25, type: 'square' });
+  },
+  hurt(pos) {
+    if (this.sample('hurt', pos, { vol: 0.9, jitter: 0.06 })) return;
+    this.tone(pos, { freq: 330, freqEnd: 180, dur: 0.18, vol: 0.4, type: 'sawtooth' });
+    this.noise(pos, { freq: 600, dur: 0.12, vol: 0.3, type: 'lowpass' });
+  },
   explode(pos) {
+    if (this.sample('explode', pos, { vol: 1.15, jitter: 0.05 })) return;
     this.noise(pos, { type: 'lowpass', freq: 1500, freqEnd: 60, dur: 1.8, vol: 1.2, q: 0.5 });
     this.noise(pos, { type: 'lowpass', freq: 300, freqEnd: 40, dur: 2.5, vol: 1.0, q: 0.3 });
   },
-  fuse(pos) { this.noise(pos, { type: 'highpass', freq: 4000, dur: 1.2, vol: 0.4, attack: 0.05 }); },
-  fizz(pos) { this.noise(pos, { type: 'highpass', freq: 3000, dur: 0.5, vol: 0.4 }); },
-  splash(pos) { this.noise(pos, { type: 'lowpass', freq: 2000, freqEnd: 300, dur: 0.5, vol: 0.5 }); },
-  eat(pos) { this.noise(pos, { type: 'bandpass', freq: 900 + Math.random() * 400, q: 1.5, dur: 0.1, vol: 0.45 }); },
-  burp(pos) { this.tone(pos, { freq: 120, freqEnd: 80, dur: 0.3, vol: 0.4, type: 'sawtooth' }); },
-  bow(pos) { this.tone(pos, { freq: 300, freqEnd: 900, dur: 0.15, vol: 0.3, type: 'triangle' }); this.noise(pos, { freq: 2000, dur: 0.15, vol: 0.2 }); },
-  arrowHit(pos) { this.noise(pos, { freq: 800, dur: 0.08, vol: 0.4, q: 2 }); },
-  door(pos, open) { this.tone(pos, { freq: open ? 200 : 160, freqEnd: open ? 140 : 100, dur: 0.18, vol: 0.4, type: 'triangle' }); this.noise(pos, { freq: 500, q: 3, dur: 0.15, vol: 0.3 }); },
-  levelup() { [0, 4, 7, 12].forEach((n, i) => this.tone(null, { freq: 523 * Math.pow(2, n / 12), dur: 0.35, vol: 0.18, type: 'triangle', delay: i * 0.09 })); },
-  toast() { [0, 7].forEach((n, i) => this.tone(null, { freq: 880 * Math.pow(2, n / 12), dur: 0.3, vol: 0.15, type: 'sine', delay: i * 0.12 })); },
-  note(pos, pitch) { this.tone(pos, { freq: 185 * Math.pow(2, pitch / 12), dur: 0.8, vol: 0.4, type: 'triangle' }); },
+  fuse(pos) {
+    if (this.sample('fuse', pos, { vol: 0.9, jitter: 0.04 })) return;
+    this.noise(pos, { type: 'highpass', freq: 4000, dur: 1.2, vol: 0.4, attack: 0.05 });
+  },
+  fizz(pos) {
+    if (this.sample('fizz', pos, { vol: 0.8 })) return;
+    this.noise(pos, { type: 'highpass', freq: 3000, dur: 0.5, vol: 0.4 });
+  },
+  splash(pos) {
+    if (this.sample('splash', pos, { vol: 0.85, jitter: 0.08, maxDur: 1.2 })) return;
+    this.noise(pos, { type: 'lowpass', freq: 2000, freqEnd: 300, dur: 0.5, vol: 0.5 });
+  },
+  eat(pos) {
+    if (this.sample('eat', pos, { vol: 0.7, jitter: 0.08 })) return;
+    this.noise(pos, { type: 'bandpass', freq: 900 + Math.random() * 400, q: 1.5, dur: 0.1, vol: 0.45 });
+  },
+  burp(pos) {
+    if (this.sample('burp', pos, { vol: 0.85, jitter: 0.05 })) return;
+    this.tone(pos, { freq: 120, freqEnd: 80, dur: 0.3, vol: 0.4, type: 'sawtooth' });
+  },
+  bow(pos) {
+    if (this.sample('bow', pos, { vol: 0.8, jitter: 0.05 })) return;
+    this.tone(pos, { freq: 300, freqEnd: 900, dur: 0.15, vol: 0.3, type: 'triangle' });
+    this.noise(pos, { freq: 2000, dur: 0.15, vol: 0.2 });
+  },
+  arrowHit(pos) {
+    if (this.sample('bowhit', pos, { vol: 0.85, jitter: 0.07 })) return;
+    this.noise(pos, { freq: 800, dur: 0.08, vol: 0.4, q: 2 });
+  },
+  door(pos, open) {
+    if (this.sample(open ? 'door_open' : 'door_close', pos, { vol: 0.85, jitter: 0.03 })) return;
+    this.tone(pos, { freq: open ? 200 : 160, freqEnd: open ? 140 : 100, dur: 0.18, vol: 0.4, type: 'triangle' });
+    this.noise(pos, { freq: 500, q: 3, dur: 0.15, vol: 0.3 });
+  },
+  itemBreak(pos) {
+    if (this.sample('break', pos, { vol: 0.85, jitter: 0.05 })) return;
+    this.block('break', 'stone', pos);
+  },
+  levelup() {
+    if (this.sample('levelup', null, { vol: 0.55, jitter: 0.02 })) return;
+    [0, 4, 7, 12].forEach((n, i) => this.tone(null, { freq: 523 * Math.pow(2, n / 12), dur: 0.35, vol: 0.18, type: 'triangle', delay: i * 0.09 }));
+  },
+  toast() {
+    // 原版没有「提示」音效，保留合成
+    [0, 7].forEach((n, i) => this.tone(null, { freq: 880 * Math.pow(2, n / 12), dur: 0.3, vol: 0.15, type: 'sine', delay: i * 0.12 }));
+  },
+  note(pos, pitch) {
+    // 原版音符盒：harp 采样按音高移调（pitch 0..24，12 为基准）
+    if (this.sample('note', pos, { vol: 0.85, rate: Math.pow(2, ((pitch | 0) - 12) / 12), jitter: 0.005 })) return;
+    this.tone(pos, { freq: 185 * Math.pow(2, pitch / 12), dur: 0.8, vol: 0.4, type: 'triangle' });
+  },
   mob(type, kind, pos) {
     if (!this.ctx) return;
+    if (this.sample(type + (kind === 'hurt' ? '_hurt' : '_say'), pos, { vol: 0.95, jitter: 0.1 })) return;
     const r = Math.random();
     switch (type) {
       case 'pig': this.tone(pos, { freq: 260 + r * 60, freqEnd: 180, dur: 0.25, vol: 0.35, type: 'sawtooth' }); this.tone(pos, { freq: 240, freqEnd: 160, dur: 0.2, vol: 0.25, type: 'square', delay: 0.15 }); break;

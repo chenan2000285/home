@@ -255,6 +255,17 @@ class Living extends Entity {
 class Inventory {
   constructor() { this.slots = new Array(40).fill(null); this.sel = 0; }
   get held() { return this.slots[this.sel]; }
+  canHold(stack) {
+    if (!stack) return true;
+    const ms = maxStack(stack.id), dur = !!(ITEMS[stack.id] && ITEMS[stack.id].durability);
+    let n = stack.count;
+    if (!dur) for (let i = 0; i < 36; i++) {
+      const s = this.slots[i];
+      if (s && s.id === stack.id && s.count < ms) { n -= Math.min(n, ms - s.count); if (n <= 0) return true; }
+    }
+    for (let i = 0; i < 36 && n > 0; i++) if (!this.slots[i]) n -= Math.min(n, ms);
+    return n <= 0;
+  }
   add(stack) {
     if (!stack) return 0;
     let n = stack.count;
@@ -308,7 +319,7 @@ class Player extends Living {
     if (src && ['fall', 'drown', 'starve', 'void', 'fire'].includes(src.type)) return a;
     const armor = this.inv.armorPoints();
     if (armor) {
-      for (let i = 36; i < 40; i++) { const s = this.inv.slots[i]; if (s) { s.dmg = (s.dmg || 0) + 1; if (s.dmg >= ITEMS[s.id].durability) { this.inv.slots[i] = null; Sound.block('break', 'metal', this.pos); } } }
+      for (let i = 36; i < 40; i++) { const s = this.inv.slots[i]; if (s) { s.dmg = (s.dmg || 0) + 1; if (s.dmg >= ITEMS[s.id].durability) { this.inv.slots[i] = null; Sound.itemBreak(this.pos); } } }
     }
     return a * (1 - Math.min(20, armor) / 25);
   }
@@ -467,8 +478,9 @@ class Mob extends Living {
     let lookAt = null;
     const dP = this.distTo(p);
     const day = g.isDay();
-    // despawn hostiles far away
-    if (!this.persistent && (dP > 100 || (dP > 40 && this.age > 600 && Math.random() < 0.001))) { this.dead = true; return; }
+    // despawn hostiles far away（按离任意玩家最近的距离，房主走到远处时不能把客机身边的怪清掉）
+    const dAny = g.nearestPlayerDist ? g.nearestPlayerDist(this.pos[0], this.pos[2]) : dP;
+    if (!this.persistent && (dAny > 100 || (dAny > 40 && this.age > 600 && Math.random() < 0.001))) { this.dead = true; return; }
     // burn in daylight
     if (T.burns && day && !this.inWater && this.age % 20 === 0) {
       const sky = this.world.skyAt(Math.floor(this.pos[0]), Math.floor(this.pos[1] + this.h), Math.floor(this.pos[2]));
@@ -479,8 +491,22 @@ class Mob extends Living {
     const playerOk = p.deathTime === 0 && !p.creative;
     if (T.hostile) {
       if (this.type === 'spider' && day && !this.target) { }
-      else if (playerOk && dP < 16 && (!this.target || this.target === p)) this.target = p;
-      if (this.target && (this.target.dead || this.target.deathTime > 0 || (this.target === p && (!playerOk || dP > 24)))) this.target = null;
+      else if (!this.target) {
+        // 选最近的玩家：单机玩家 + 联机客机
+        let best = playerOk && dP < 16 ? p : null, bd = best ? dP : 99;
+        if (g.net && g.net.isHost && window.RemotePlayer) {
+          for (const e of g.entities) {
+            if (!(e instanceof RemotePlayer) || e.dead || e.deathTime > 0 || e.netCreative) continue;
+            const d2 = this.distTo(e);
+            if (d2 < 16 && d2 < bd) { best = e; bd = d2; }
+          }
+        }
+        if (best) this.target = best;
+      }
+      if (this.target) {
+        const td = this.distTo(this.target);
+        if (this.target.dead || this.target.deathTime > 0 || (this.target === p && (!playerOk || td > 24)) || (this.target !== p && td > 28)) this.target = null;
+      }
       if (this.type === 'spider' && day && this.target && !this.provoked && this.age % 100 === 0) this.target = null;
     }
     if (this.target) {
@@ -651,6 +677,68 @@ class Mob extends Living {
 // ---------------------------------------------------------------------------
 // Item entity
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// 远程玩家：联机时别人在自己屏幕上的形象（位置由网络包驱动）
+// ---------------------------------------------------------------------------
+class RemotePlayer extends Living {
+  constructor(game, id, name) {
+    super(game, 0, -100, 0, 0.6, 1.8, 20);
+    this.netId = id; this.netName = name || '玩家';
+    this.type = 'steve';
+    this.T = { model: 'steve', cn: '玩家', w: 0.6, h: 1.8, scale: 0.9375 };
+    this.inv = { held: null, slots: [] };
+    this.hurtTime = 0; this.deathTime = 0; this.fire = 0; this.baby = false;
+    this.sneaking = false; this.sprint = false;
+    this.limbSwing = 0; this.limbAmt = 0;
+    this.swingT = 0; this.netHeld = -1; this.netHp = 20;
+    this.bodyYaw = 0; this.prevBodyYaw = 0; this.persistent = false;
+  }
+  eye() { return this.sneaking ? 1.27 : 1.62; }
+  hurt(amount, source) {
+    const net = this.game.net;
+    // 房主端：客机的血量由客机自己结算，这里把伤害转给客机
+    if (net && net.isHost && net.active) {
+      net.sendHurt(this.netId, Math.max(1, amount | 0), source && source.type);
+      this.health = Math.max(0, this.health - amount);
+      this.hurtTime = 10;
+      if (this.health <= 0) { this.health = 0; this.deathTime = 1; }
+      return true;
+    }
+    return super.hurt(amount, source);
+  }
+  // 把网络包里的状态写进实体，带一点插值/动画
+  netSet(o) {
+    this.savePrev();
+    const nx = o.x ?? this.pos[0], ny = o.y ?? this.pos[1], nz = o.z ?? this.pos[2];
+    const dx = nx - this.pos[0], dz = nz - this.pos[2];
+    const moved = Math.hypot(dx, dz);
+    this.pos[0] = nx; this.pos[1] = ny; this.pos[2] = nz;
+    if (o.yaw !== undefined) this.yaw = o.yaw;
+    if (o.pitch !== undefined) this.pitch = o.pitch;
+    this.sneaking = !!o.sneak;
+    this.h = this.sneaking ? 1.5 : 1.8;
+    this.netHp = o.hp ?? this.netHp;
+    this.netHeld = o.item ?? -1;
+    this.swingT = o.swing | 0;
+    this.sprint = moved > 0.16;
+    const targetAmt = moved > 0.02 ? 1 : 0;
+    this.limbAmt += (targetAmt - this.limbAmt) * 0.4;
+    this.limbSwing += moved * 2.4;
+    this.prevBodyYaw = this.bodyYaw;
+    if (moved > 0.015) this.bodyYaw = Math.atan2(-dx, -dz);
+    else if (o.yaw !== undefined) this.bodyYaw = o.yaw;
+  }
+  pose(a) {
+    const swing = this.limbSwing * 0.6662, amt = this.limbAmt;
+    const l = Math.cos(swing) * 1.4 * amt, r = -l;
+    const sw = this.swingT > 0 ? Math.sin((6 - this.swingT + a) / 6 * Math.PI) : 0;
+    return { head: { rx: this.pitch }, rarm: { rx: r * 0.7 - sw * 1.2 }, larm: { rx: l * 0.7 }, rleg: { rx: l }, lleg: { rx: r } };
+  }
+}
+
+// net.js 里用 window.RemotePlayer 判断/实例化，class 声明不会自动挂到 window 上
+window.RemotePlayer = RemotePlayer;
+
 class ItemEntity extends Entity {
   constructor(game, x, y, z, stack, vel) {
     super(game, x, y, z, 0.25, 0.25);
@@ -766,7 +854,10 @@ class Arrow extends Entity {
         if (nx > b[0] - 0.15 && nx < b[3] + 0.15 && ny > b[1] && ny < b[4] && nz > b[2] - 0.15 && nz < b[5] + 0.15) {
           const dmg = this.snowball ? 0 : Math.ceil(Math.hypot(v[0], v[1], v[2]) * 2);
           if (this.snowball) { this.breakSnowball(); }
-          e.hurt(dmg, { type: 'arrow', attacker: this.shooter, knockFrom: [this.pos[0] - v[0], 0, this.pos[2] - v[2]], knock: 0.3, player: this.fromPlayer });
+          if (dmg > 0 && this.game.net && this.game.net.role === 'guest' && e.netId) {
+            // 客机的怪物由房主模拟，命中伤害交给房主结算
+            this.game.net.sendHit(e.netId, dmg, this.pos, 0.3);
+          } else e.hurt(dmg, { type: 'arrow', attacker: this.shooter, knockFrom: [this.pos[0] - v[0], 0, this.pos[2] - v[2]], knock: 0.3, player: this.fromPlayer });
           Sound.arrowHit(this.pos);
           this.dead = true; return;
         }
