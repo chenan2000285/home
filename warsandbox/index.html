@@ -15,9 +15,10 @@
     <div class="res">
       <div class="chip"><i class="ico">▣</i><b id="mat">0</b><span>物资</span></div>
       <div class="chip"><i class="ico">⛽</i><b id="fuel">0</b><span>燃料</span></div>
+      <div class="chip"><i class="ico">★</i><b id="cp">0</b><span>指挥点</span></div>
     </div>
     <div class="wave">
-      <div class="wlab">第 <b id="wv">1</b> / 12 波</div>
+      <div class="wlab">第 <b id="wv">0</b> / <b id="wmax">12</b> 波</div>
       <div class="wbar"><i id="wbar"></i></div>
       <div class="wtip" id="wtip">准备防守</div>
     </div>
@@ -31,29 +32,25 @@
   <div class="right">
     <div class="sup">
       <div class="stitle">补给线</div>
-      <div class="srow"><em id="s-green" class="g">●</em> 畅通 <b id="s-gn">0</b></div>
-      <div class="srow"><em id="s-yellow" class="y">●</em> 受压 <b id="s-yn">0</b></div>
-      <div class="srow"><em id="s-red" class="r">●</em> 切断 <b id="s-rn">0</b></div>
+      <div class="srow"><em class="g">●</em> 畅通 <b id="s-gn">0</b></div>
+      <div class="srow"><em class="y">●</em> 受压 <b id="s-yn">0</b></div>
+      <div class="srow"><em class="r">●</em> 切断 <b id="s-rn">0</b></div>
       <div class="small" id="suptip">炮塔和重生全靠它</div>
     </div>
+    <div id="event" class="event hidden"></div>
     <div class="tips" id="tips"></div>
   </div>
 
+  <button id="btn-e" class="actbtn">E<small>交互</small></button>
+
   <div class="bottom">
     <div class="build" id="build"></div>
-    <div class="help" id="help">WASD 移动 · 鼠标瞄准射击 · 1-5 建造 · R 转向 · 右键取消</div>
+    <div class="skills" id="skills"></div>
+    <div class="help" id="help">WASD 移动 · 鼠标射击 · 1-5 建造 · 6 手雷 · 7 炮击 · 8 烟幕 · 9 空投 · 0 侦察 · E 交互 · Tab 指挥</div>
   </div>
 </div>
 
-<div id="overlay">
-  <div class="panel">
-    <h1 id="ov-t">战境沙盒</h1>
-    <p id="ov-p">在河谷守住指挥核心，把敌人的进攻一次次打回去。</p>
-    <div class="stats" id="ov-stats"></div>
-    <button id="ov-btn">开始</button>
-    <div class="foot">沙袋挡路 · 战壕减伤 · 兵站回人 · 炮塔要补给 · 切断补给就崩</div>
-  </div>
-</div>
+<div id="modal" class="hidden"><div class="panel" id="panel"></div></div>
 
 <script src="game.js"></script>
 </body>
